@@ -60,7 +60,7 @@ button.main{background:#c99a3a;color:#241a38;border-color:#c99a3a;font-weight:70
 #ask{z-index:7}
 @media (orientation:landscape) and (max-height:600px){#start{padding-top:8px}#start h2{font-size:20px;margin:0}#start h2 br{content:"";display:none}#start button{padding-top:6px;padding-bottom:6px}#start{padding-bottom:8px}#sides b{font-size:16px;margin-top:2px}#start .lbl{margin-top:8px}#sides canvas{width:auto;height:32vh;max-width:100%;margin:0 auto}#cont{margin-top:8px}}
 </style></head><body><main>
-<header><h1>Шахматы на Чичерина <small style="font:600 12px system-ui,sans-serif;color:#c99a3a">v32</small></h1><button id="open" aria-label="Меню">☰</button></header>
+<header><h1>Шахматы на Чичерина <small style="font:600 12px system-ui,sans-serif;color:#c99a3a">v33</small></h1><button id="open" aria-label="Меню">☰</button></header>
 <div id="status">Загрузка…</div>
 <canvas id="board" width="1200" height="1500"></canvas>
 <canvas id="fight" width="1200" height="1320"></canvas>
@@ -680,7 +680,7 @@ if(document.fullscreenEnabled){$('full').hidden=false;$('full').onclick=()=>{men
 addEventListener('resize',()=>{if(IM['stand']&&!fight)dirty=true});
 bc.onclick=e=>{if(turned){turned=false;return}ctx();const r=bc.getBoundingClientRect(),sq=hit((e.clientX-r.left)*bc.width/r.width,(e.clientY-r.top)*bc.height/r.height);if(sq>=0){peek(sq);choose(sq)}};
 /* крупный портрет; имена друзей: NAMES.w.n='Саша' и т.п. */
-const NAMES={w:{p:'Роман',n:'Вова К.',b:'Вова П.',r:'Эдгар',q:'Паша',k:'Маша'},b:{p:'Леща А.',n:'Саша',b:'Дима',r:'Сергей',q:'Максим',k:'Юля'}};
+const NAMES={w:{p:'Роман',n:'Вова К.',b:'Вова П.',r:'Эдгар',q:'Паша',k:'Маша'},b:{p:'Лёша А.',n:'Саша',b:'Дима',r:'Сергей',q:'Максим',k:'Юля'}};
 function peek(sq){
   const p=sq>=0&&state.b[sq],el=$('face');
   if(!p){el.style.display='none';return}
