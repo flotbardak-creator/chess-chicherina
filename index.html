@@ -60,7 +60,7 @@ button.main{background:#c99a3a;color:#241a38;border-color:#c99a3a;font-weight:70
 #ask{z-index:7}
 @media (orientation:landscape) and (max-height:600px){#start{padding-top:8px}#start h2{font-size:20px;margin:0}#start h2 br{content:"";display:none}#start button{padding-top:6px;padding-bottom:6px}#start{padding-bottom:8px}#sides b{font-size:16px;margin-top:2px}#start .lbl{margin-top:8px}#sides canvas{width:auto;height:32vh;max-width:100%;margin:0 auto}#cont{margin-top:8px}}
 </style></head><body><main>
-<header><h1>Шахматы на Чичерина <small style="font:600 12px system-ui,sans-serif;color:#c99a3a">v33</small></h1><button id="open" aria-label="Меню">☰</button></header>
+<header><h1>Шахматы на Чичерина <small style="font:600 12px system-ui,sans-serif;color:#c99a3a">v34</small></h1><button id="open" aria-label="Меню">☰</button></header>
 <div id="status">Загрузка…</div>
 <canvas id="board" width="1200" height="1500"></canvas>
 <canvas id="fight" width="1200" height="1320"></canvas>
@@ -73,6 +73,7 @@ button.main{background:#c99a3a;color:#241a38;border-color:#c99a3a;font-weight:70
 <div class="row"><button id="undo">Ход назад</button></div>
 <div class="lbl">Вид доски</div>
 <div class="row" id="views"><button data-v="back">Со спины</button><button data-v="side">Сбоку</button><button data-v="top">Сверху</button></div>
+<div class="row"><button id="tilt"></button></div>
 <div class="row"><button id="rot"></button><button id="full" hidden>На весь экран</button></div>
 <div class="lbl">Звук и бои</div>
 <div class="row"><button id="mus"></button><button id="snd"></button><button id="anm"></button></div>
@@ -486,10 +487,13 @@ const landQ=matchMedia('(orientation:landscape) and (max-height:600px)');
 let land=landQ.matches,CW=1200;
 const size=()=>{land=landQ.matches;CW=land?Math.round(1000*Math.max(1.5,Math.min(2.4,innerWidth/Math.max(1,innerHeight)))):1200};
 /* проекция уже повёрнутых координат */
+/* высокий обзор: камера выше — меньше сужение к дальнему краю, ряды глубже, фигуры меньше и не закрывают друг друга */
+let high=true;try{high=localStorage.getItem('chicherina-view')!=='low'}catch(e){}
+const figScale=()=>high?.86:land?1.18:1;
 function screen(u,v){
   if(flat()){const q=land?120:142;return [land?CW/2+(u-4)*q:32+u*q,(land?20:30)+(8-v)*q,1]}
-  const w=sideness(),K=lerp(KB,KS,w),S=x=>1/(1+K*x),s=S(v);
-  const sx=land?CW*.95/8:lerp(146,147,w),base=land?968:lerp(1440,1455,w),deep=land?lerp(765,790,w):lerp(1050,1190,w);
+  const w=sideness(),K=lerp(KB,KS,w)*(high?.35:1),S=x=>1/(1+K*x),s=S(v);
+  const sx=land?CW*.95/8:lerp(146,147,w),base=land?(high?975:968):high?1510:lerp(1440,1455,w),deep=land?(high?815:lerp(765,790,w)):high?1340:lerp(1050,1190,w);
   return [CW/2+(u-4)*sx*s,base-deep*v*s/(8*S(8)),s];
 }
 const proj=(u,v)=>screen(...rot(u,v));
@@ -516,7 +520,7 @@ function drawPiece(p,u,v){
     return;
   }
   const k=fit(),[ru,rv]=rot(u+.5,v+.5),[x,y,s0]=screen(ru,rv-lerp(.2,.25,sideness())*k),s=s0*Math.sqrt(k);
-  ellipse(x,y,56*s*(land?1.18:1),17*s*(land?1.18:1),white?'rgba(255,226,140,.75)':'rgba(60,20,90,.75)',white?'#8a6524':'#150c24',3);
+  ellipse(x,y,56*s*figScale(),17*s*figScale(),white?'rgba(255,226,140,.75)':'rgba(60,20,90,.75)',white?'#8a6524':'#150c24',3);
   /* куда фигура смотрит относительно игрока: спиной, лицом или вбок */
   const dir=p.c===low?1:-1,fx=-Math.sin(ang)*dir,fy=Math.cos(ang)*dir;
   let key,flip=false;
@@ -540,13 +544,13 @@ function drawPiece(p,u,v){
   }
   /* размер всегда считаем по стойке: кадр шага шире, и иначе фигура на ходу ужималась бы */
   const n=PRE[p.c][p.t],im=IM[key],walking=key.startsWith(n+'walk'),base=walking?IM[n+'stand']:im;
-  const big=land?1.18:1; /* в горизонтальном виде клетки шире — фигуры крупнее, пропорции те же */
+  const big=figScale(); /* пропорции фигур не меняются, только общий размер */
   let h=lerp(TH.back[p.t],TH.side[p.t],sideness())*s*big,w=base.width*h/base.height;const max=(p.t==='n'?194:160)*s*(land?1.15:1)*big;if(w>max){h*=max/w;w=max}
   bx.save();bx.translate(x,y+(6-bob)*s);bx.rotate(sway);if(flip)bx.scale(-1,1);const iw=im.width*h/im.height;bx.drawImage(im,walking?(AX[n+'stand']-.5)*w-AX[key]*iw:-w/2,-h,iw,h);bx.restore();
   boxes.push({sq:p.sq,x0:x-w*.3,x1:x+w*.3,y0:y+6*s-h,y1:y});
 }
 function background(){
-  size();bc.width=CW;bc.height=land?1000:flat()?1240:1500;
+  size();bc.width=CW;bc.height=land?1000:flat()?1240:high?1560:1500;
   if(flat()){const [x0,y0]=proj(0,8),[x1,y1]=proj(8,0);if(land){bx.fillStyle='#241a38';bx.fillRect(0,0,CW,1000)}
     bx.fillStyle='#c99a3a';bx.fillRect(x0-22,y0-20,x1-x0+44,y1-y0+40);bx.fillStyle='#241a38';bx.fillRect(x0-12,y0-10,x1-x0+24,y1-y0+20);return}
   const H=bc.height,gr=bx.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#2a2048');gr.addColorStop(.2,'#c97b45');gr.addColorStop(1,'#7a4f27');bx.fillStyle=gr;bx.fillRect(0,0,CW,H);
@@ -605,7 +609,7 @@ function load(){
 function buttons(){
   for(const b of $('views').children)b.classList.toggle('on',b.dataset.v==='top'?flat():!flat()&&(b.dataset.v==='back'?Math.cos(ang)>.999:Math.abs(Math.sin(ang))>.999));
   $('mus').textContent='Музыка: '+(music?'да':'нет');$('snd').textContent='Звук: '+(sound?'да':'нет');$('anm').textContent='Бои: '+(anims?'да':'нет');$('rot').textContent='Переворот: '+(rotate2?'да':'нет');
-  $('rot').hidden=+$('mode').value!==0;$('undo').disabled=!history.length;
+  $('rot').hidden=+$('mode').value!==0;$('tilt').textContent='Обзор: '+(high?'высокий':'низкий');$('tilt').disabled=view==='top';$('undo').disabled=!history.length;
 }
 function refresh(){
   moves=legal(state);over=result();busy=false;
@@ -734,6 +738,7 @@ $('undo').onclick=()=>{
 $('views').onclick=e=>{const v=e.target.dataset.v;if(!v)return;view=v;ang=v==='side'?-QT:0;buttons();save();if(!fight)draw();menu(false)};
 $('snd').onclick=()=>{sound=!sound;buttons();save()};
 $('anm').onclick=()=>{anims=!anims;buttons();save()};
+$('tilt').onclick=()=>{high=!high;try{localStorage.setItem('chicherina-view',high?'high':'low')}catch(e){}buttons();if(!fight&&!slide)draw()};
 $('rot').onclick=()=>{rotate2=!rotate2;buttons();save();if(!fight&&!slide)draw()};
 /* ---------- музыка: та же мелодия «под гусли», что в «Шахматах на Руси» ---------- */
 let music=true,mbus=null,beat=0,due=0,mtimer=null;
