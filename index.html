@@ -60,7 +60,7 @@ button.main{background:#c99a3a;color:#241a38;border-color:#c99a3a;font-weight:70
 #ask{z-index:7}
 @media (orientation:landscape) and (max-height:600px){#start{padding-top:8px}#start h2{font-size:20px;margin:0}#start h2 br{content:"";display:none}#start button{padding-top:6px;padding-bottom:6px}#start{padding-bottom:8px}#sides b{font-size:16px;margin-top:2px}#start .lbl{margin-top:8px}#sides canvas{width:auto;height:32vh;max-width:100%;margin:0 auto}#cont{margin-top:8px}}
 </style></head><body><main>
-<header><h1>Шахматы на Чичерина <small style="font:600 12px system-ui,sans-serif;color:#c99a3a">v36</small></h1><button id="open" aria-label="Меню">☰</button></header>
+<header><h1>Шахматы на Чичерина <small style="font:600 12px system-ui,sans-serif;color:#c99a3a">v37</small></h1><button id="open" aria-label="Меню">☰</button></header>
 <div id="status">Загрузка…</div>
 <canvas id="board" width="1200" height="1500"></canvas>
 <canvas id="fight" width="1200" height="1320"></canvas>
@@ -519,7 +519,9 @@ function drawPiece(p,u,v){
     if(ch){ellipse(x+46,y+46,20,20,white?'#ffd56a':'#14100a');bx.fillStyle=white?'#14100a':'#ffd56a';bx.font='bold 26px sans-serif';bx.textAlign='center';bx.textBaseline='middle';bx.fillText(ch,x+46,y+48);bx.textBaseline='alphabetic'}
     return;
   }
-  const k=fit(),[ru,rv]=rot(u+.5,v+.5),[x,y,s0]=screen(ru,rv-lerp(.2,.25,sideness())*k),s=s0*Math.sqrt(k);
+  const k=fit(),[ru,rv]=rot(u+.5,v+.5),[x0,y,s0]=screen(ru,rv-lerp(.2,.25,sideness())*k),s=s0*Math.sqrt(k);
+  /* сбоку на широком экране соседи в колонне стоят «змейкой» (внутри своей клетки), чтобы не закрывать друг друга */
+  const x=x0+(land?.25*Math.cos(Math.PI*(rv-.5))*sideness()*(screen(ru+1,rv)[0]-screen(ru,rv)[0]):0);
   ellipse(x,y,56*s*figScale(),17*s*figScale(),white?'rgba(255,226,140,.75)':'rgba(60,20,90,.75)',white?'#8a6524':'#150c24',3);
   /* куда фигура смотрит относительно игрока: спиной, лицом или вбок */
   const dir=p.c===low?1:-1,fx=-Math.sin(ang)*dir,fy=Math.cos(ang)*dir;
