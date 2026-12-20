@@ -61,7 +61,7 @@ button.main{background:#c99a3a;color:#241a38;border-color:#c99a3a;font-weight:70
 #ask{z-index:7}
 @media (orientation:landscape) and (max-height:600px){#start{padding-top:8px}#start h2{font-size:20px;margin:0}#start h2 br{content:"";display:none}#start button{padding-top:6px;padding-bottom:6px}#start{padding-bottom:8px}#sides b{font-size:16px;margin-top:2px}#start .lbl{margin-top:8px}#sides canvas{width:auto;height:32vh;max-width:100%;margin:0 auto}#cont{margin-top:8px}}
 </style></head><body><main>
-<header><h1>Шахматы на Чичерина <small style="font:600 12px system-ui,sans-serif;color:#c99a3a">v46.1 «Арена»</small></h1><button id="open" aria-label="Меню">☰</button></header>
+<header><h1>Шахматы на Чичерина <small style="font:600 12px system-ui,sans-serif;color:#c99a3a">v46.2 «Арена»</small></h1><button id="open" aria-label="Меню">☰</button></header>
 <div id="status">Загрузка…</div>
 <canvas id="board" width="1200" height="1500"></canvas>
 <canvas id="fight" width="1200" height="1320"></canvas>
@@ -655,7 +655,7 @@ function drawPiece(p,u,v){
   /* куда фигура смотрит относительно игрока: спиной, лицом или вбок */
   const dir=p.c===low?1:-1,fx=-Math.sin(ang)*dir,fy=Math.cos(ang)*dir;
   let key,flip=false;
-  if(fy>.7){
+  if(fy>.7&&!arena){
     if(p.t==='n'){const left=ru<4;if(white)key=left?'b_n1':'b_n2';else{key='bb_n';flip=left}}
     else key=BACKART[p.c][p.t];
   }else{
