@@ -61,7 +61,7 @@ button.main{background:#c99a3a;color:#241a38;border-color:#c99a3a;font-weight:70
 #ask{z-index:7}
 @media (orientation:landscape) and (max-height:600px){#start{padding-top:8px}#start h2{font-size:20px;margin:0}#start h2 br{content:"";display:none}#start button{padding-top:6px;padding-bottom:6px}#start{padding-bottom:8px}#sides b{font-size:16px;margin-top:2px}#start .lbl{margin-top:8px}#sides canvas{width:auto;height:32vh;max-width:100%;margin:0 auto}#cont{margin-top:8px}}
 </style></head><body><main>
-<header><h1>Шахматы на Чичерина <small style="font:600 12px system-ui,sans-serif;color:#c99a3a">v46.3 «Арена»</small></h1><button id="open" aria-label="Меню">☰</button></header>
+<header><h1>Шахматы на Чичерина <small style="font:600 12px system-ui,sans-serif;color:#c99a3a">v47 «Арена»</small></h1><button id="open" aria-label="Меню">☰</button></header>
 <div id="status">Загрузка…</div>
 <canvas id="board" width="1200" height="1500"></canvas>
 <canvas id="fight" width="1200" height="1320"></canvas>
@@ -286,73 +286,183 @@ const sand=()=>noise(.9,1800,.3,500);
 function glowH(x,y,r,a){const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,`rgba(255,255,245,${a})`);q.addColorStop(.4,`rgba(255,222,120,${a*.8})`);q.addColorStop(1,'rgba(255,190,40,0)');g.fillStyle=q;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
 function glowF(x,y,r,a){const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,`rgba(255,238,205,${a})`);q.addColorStop(.35,`rgba(255,110,30,${a*.85})`);q.addColorStop(.7,`rgba(200,30,10,${a*.5})`);q.addColorStop(1,'rgba(120,10,0,0)');g.fillStyle=q;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
 function beamF(x1,y1,x2,y2,a){g.lineCap='round';for(const [w,c] of [[18,'255,80,20,.35'],[9,'255,170,60,.85'],[3,'255,245,220,1']]){g.strokeStyle=`rgba(${c})`;g.globalAlpha=a;g.lineWidth=w*(.9+.15*Math.sin(T*60));g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}g.globalAlpha=1}
-/* разрушение: фигура рассыпается на неровные осколки — у каждого типа своя физика */
-let fwaves=[],fpillars=[];
-function spawnShards(vc,vt){
-  const key=PRE[vc][vt]+'stand',i=IM[key],k=SC[key]||.38,w=i.width*k,h=i.height*k;
-  const holyV=vc==='w',col=holyV?'255,225,140':vt==='b'?'200,140,255':'255,120,50';
-  const grid={p:[5,7],n:[4,5],r:[3,4],b:[4,6],q:[5,7],k:[5,7]}[vt],cols=grid[0],rows=grid[1],V=[];
-  for(let r2=0;r2<=rows;r2++){V[r2]=[];for(let c2=0;c2<=cols;c2++){
-    V[r2][c2]=[c2*i.width/cols+(c2===0||c2===cols?0:(Math.random()-.5)*i.width/cols*.85),
-               r2*i.height/rows+(r2===0||r2===rows?0:(Math.random()-.5)*i.height/rows*.85)]}}
-  const tri=[];
-  for(let r2=0;r2<rows;r2++)for(let c2=0;c2<cols;c2++){
-    const a=V[r2][c2],b=V[r2][c2+1],d=V[r2+1][c2],e=V[r2+1][c2+1];
-    if((r2+c2)%2){tri.push([a,b,e],[a,e,d])}else{tri.push([a,b,d],[b,e,d])}}
-  shards=[];
-  const x0=-w*AX[key],CY=GY-h/2,power={p:.5,n:1.25,r:.85,b:.8,q:1.5,k:1.7}[vt];
-  for(const t of tri){
-    const cx=(t[0][0]+t[1][0]+t[2][0])/3,cy=(t[0][1]+t[1][1]+t[2][1])/3;
-    const bx=Math.min(t[0][0],t[1][0],t[2][0]),by=Math.min(t[0][1],t[1][1],t[2][1]),
-          bw=Math.max(t[0][0],t[1][0],t[2][0])-bx,bh=Math.max(t[0][1],t[1][1],t[2][1])-by;
-    const px=VX[vt]-(x0+cx*k),py=GY-h+cy*k; /* мировые координаты центра осколка */
-    let vx=0,vy=0,gv=620,dur=1.3,fl=false,shrink=false;
-    if(vt==='p'){ /* пешка: осыпается пылью и мелкой крошкой */
-      vx=(Math.random()-.5)*120;vy=-20-Math.random()*50;gv=780;dur=.95+Math.random()*.35;fl=true;
-    }else if(vt==='n'){ /* конь: ударные осколки разлетаются в стороны */
-      vx=((px-VX[vt])*.004+(Math.random()-.4)*2.2)*190*power;vy=-90-Math.random()*150;gv=680;dur=1.25+Math.random()*.4;
-    }else if(vt==='r'){ /* ладья: тяжёлые глыбы падают и бьются о землю */
-      vx=(Math.random()-.5)*95;vy=-20-Math.random()*45;gv=950;dur=1.6+Math.random()*.4;fl=true;
-    }else if(vt==='b'){ /* слон: рассыпается светом, осколки тают и взмывают душой */
-      vx=(Math.random()-.5)*45;vy=-75-Math.random()*70;gv=-12;dur=1.7+Math.random()*.5;shrink=true;
-    }else if(vt==='q'){ /* ферзь: взрыв от центра во все стороны */
-      let dx=px-VX[vt],dy=py-CY,len=Math.hypot(dx,dy)||1,bo=(0.5+Math.random()*0.9)*360*power;
-      vx=dx/len*bo;vy=dy/len*bo-60;gv=470;dur=1.4+Math.random()*.45;
-    }else{ /* королева: фонтан кусков с медленным парением */
-      vx=(Math.random()-.5)*320;vy=-230-Math.random()*190;gv=115;dur=2.1+Math.random()*.5;
-    }
-    shards.push({im:i,bx,by,bw,bh,poly:t.map(p=>[p[0]-cx,p[1]-cy]),cx,cy,k,
-      x:px,y:py,vx,vy,g:gv,rot:0,vr:(Math.random()-.5)*(vt==='r'?5:11),t:0,dur,fl,shrink,col});
-  }
-  if(vt==='p'){dust(VX[vt],36);dust(VX[vt],26)}
-  if(vt==='r')dust(VX[vt],30);
-  if(vt==='q')fwaves.push({x:VX[vt],y:CY,t:0,dur:.75,max:430,col:holyV?'255,225,130':'255,110,40'});
-  if(vt==='k'){fwaves.push({x:VX[vt],y:CY,t:0,dur:.9,max:520,col:holyV?'255,235,170':'255,90,30'});
-    fwaves.push({x:VX[vt],y:CY,t:-.2,dur:.9,max:360,col:holyV?'255,245,210':'255,170,80'});
-    fpillars.push({x:VX[vt],t:0,dur:1.2,holy:holyV})}
+/* ---------- арена: 5 способов разрушения фигур (без кубиков) ---------- */
+let dfx=null,fwaves=[],fpillars=[];
+function mkCv(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c}
+function spritePrm(vc,vt){const key=PRE[vc][vt]+'stand',im=IM[key],sc=SC[key]||.38;return {im,sc,w:im.width*sc,h:im.height*sc,ax:AX[key]||.48,x:VX[vt]};}
+/* рисует подрезку спрайта в зеркальной системе жертвы (лицом к атакующему) */
+function blitSub(p,sx,sy,sw,sh,dx,dy,rot,alpha,s){
+  const iw=p.im.width,ih=p.im.height;s=s||1;
+  const dw=sw/iw*p.w,dh=sh/ih*p.h,dx0=-p.w*p.ax+sx/iw*p.w,dy0=-p.h+sy/ih*p.h;
+  g.save();g.globalAlpha=alpha==null?1:alpha;g.translate(p.x+dx,GY+dy);if(rot)g.rotate(rot);g.scale(-s,s);
+  g.drawImage(p.im,sx,sy,sw,sh,dx0,dy0,dw,dh);g.restore();
 }
-function drawShards(d){
-  for(let n=shards.length-1;n>=0;n--){const s=shards[n];s.t+=d;
-    if(s.t>=s.dur){shards.splice(n,1);continue}
-    s.x+=s.vx*d;s.y+=s.vy*d;s.vy+=s.g*d;s.rot+=s.vr*d;
-    if(s.shrink)s.x+=Math.sin(s.t*9+s.vr)*22*d;
-    if(s.fl&&s.y>GY-4){s.y=GY-4;if(Math.abs(s.vy)>70){dust(s.x,3);s.vy*=-.32;s.vx*=.55;s.vr*=.5}else{s.vy=0;s.vx*=.85;s.vr*=.8}}
-    const rem=s.dur-s.t,a=Math.min(1,rem/(s.dur*.45)),sc=(s.shrink?(.35+.65*a):1)*s.k;
-    g.save();g.globalAlpha=a;g.translate(s.x,s.y);g.rotate(s.rot);g.scale(-sc,sc);
-    g.beginPath();s.poly.forEach((p,i)=>{i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])});g.closePath();g.clip();
-    g.drawImage(s.im,s.bx,s.by,s.bw,s.bh,s.bx-s.cx,s.by-s.cy,s.bw,s.bh);
-    g.globalCompositeOperation='lighter';g.fillStyle=`rgba(${s.col},${.18+(s.shrink?.3:0)*a})`;g.fillRect(s.bx-s.cx,s.by-s.cy,s.bw,s.bh);
-    g.restore()}
+function blitFull(img,fw,fh,p,dx,dy,rot,alpha,s){
+  s=s||1;g.save();g.globalAlpha=alpha==null?1:alpha;g.translate(p.x+dx,GY+dy);if(rot)g.rotate(rot);g.scale(-s,s);
+  g.drawImage(img,0,0,fw,fh,-p.w*p.ax,-p.h,p.w,p.h);g.restore();
+}
+function samplePx(im,maxN){
+  const k=Math.min(1,190/im.width),w=Math.round(im.width*k),h=Math.round(im.height*k),cv=mkCv(w,h),c=cv.getContext('2d');
+  c.drawImage(im,0,0,w,h);const d=c.getImageData(0,0,w,h).data,pts=[];
+  for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2)if(d[(y*w+x)*4+3]>130)pts.push([x/w,y/h]);
+  while(pts.length>maxN)pts.splice(Math.floor(Math.random()*pts.length),1);
+  return pts;
+}
+function spawnDeathFx(vc,vt){
+  if(dfx)return;
+  const p=spritePrm(vc,vt),holyV=vc==='w';
+  const MAP={p:1,b:2,q:3,r:4,n:5,k:6};
+  const kind=MAP[vt]||2,dur={1:1.75,2:1.7,3:1.95,4:2.05,5:1.8,6:2.05}[kind];
+  dfx={kind,p,vc,vt,holyV,t:0,dur,ps:[],stone:null,top:null,bot:null,imp:false};
+  const gold=holyV?'255,225,130':'255,115,45';
+  if(kind===1){ /* №1 распад в светящуюся пыль по пикселям */
+    for(const [nx,ny] of samplePx(p.im,750)){
+      const wx=p.x-(nx-p.ax)*p.w, wy=GY-p.h+ny*p.h;
+      dfx.ps.push({x:wx,y:wy,ix:wx,iy:wy,vx:(Math.random()-.5)*55+(holyV?0:-20),vy:-25-Math.random()*45,ph:Math.random()*6.28,delay:(1-ny)*.55+Math.random()*.22,life:1.1+Math.random()*.5,r:1.2+Math.random()*2.2,col:gold});
+    }
+    sand();magic();
+  }else if(kind===2){ /* №2 сгорание/вознесение светом снизу вверх */
+    magic();if(!holyV)rumble();
+    for(let i=0;i<90;i++)dfx.ps.push({free:true,delay:Math.random()*1.1,u:Math.random(),ox:(Math.random()-.5)*p.w*.6,life:1.1,r:1.5+Math.random()*2.4,ph:Math.random()*6});
+    if(holyV)for(let i=0;i<26;i++)dfx.ps.push({feather:true,delay:.25+Math.random()*1.15,u:Math.random(),ox:(Math.random()-.5)*p.w*.8,life:1.3,r:5+Math.random()*4,ph:Math.random()*6.28});
+  }else if(kind===3){ /* №3 разрез надвое */
+    const W=p.im.width,H=p.im.height,x1=W*.12,y1=H*.70,x2=W*.94,y2=H*.30;
+    const mk=(upper)=>{const cv=mkCv(W,H),c=cv.getContext('2d');c.drawImage(p.im,0,0);c.globalCompositeOperation='destination-out';c.beginPath();
+      if(upper){c.moveTo(0,H);c.lineTo(W,H);c.lineTo(x2,y2);c.lineTo(x1,y1)}else{c.moveTo(0,0);c.lineTo(W,0);c.lineTo(x2,y2);c.lineTo(x1,y1)}
+      c.closePath();c.fill();return cv};
+    dfx.top={cv:mk(true),W,H};dfx.bot={cv:mk(false),W,H};
+    dfx.cut={x1:p.x-(x1/W-.5)*p.w,y1:GY-p.h+(y1/H)*p.h,x2:p.x-(x2/W-.5)*p.w,y2:GY-p.h+(y2/H)*p.h};
+    clang2();
+  }else if(kind===4){ /* №4 петрификация в камень */
+    const W=p.im.width,H=p.im.height,cv=mkCv(W,H),c=cv.getContext('2d');c.drawImage(p.im,0,0);
+    const id=c.getImageData(0,0,W,H),a=id.data;
+    for(let i=0;i<a.length;i+=4){if(a[i+3]<10)continue;const l=a[i]*.3+a[i+1]*.59+a[i+2]*.11,v=Math.min(255,l*1.12+26);a[i]=v*.97;a[i+1]=v*.98;a[i+2]=v*1.03}
+    c.putImageData(id,0,0);dfx.stone={cv,W,H};
+    dfx.cracks=[];for(let k=0;k<5;k++){const pts=[[.3+Math.random()*.4,.25+Math.random()*.2]];for(let j=0;j<6;j++){const last=pts[pts.length-1];pts.push([last[0]+(Math.random()-.5)*.12,last[1]+.06+Math.random()*.05])}dfx.cracks.push(pts)}
+    noiseStone();
+  }else if(kind===5){ /* №5 воронка-портал */
+    for(let i=0;i<64;i++)dfx.ps.push({orb:true,a:Math.random()*6.283,r:p.w*(.35+Math.random()*.6),sp:4+Math.random()*4});
+    magic();neigh();
+  }else{ /* №6 королева: мощный столб света/огня + финальный залп пыли */
+    for(const [nx,ny] of samplePx(p.im,900)){
+      const wx=p.x-(nx-p.ax)*p.w, wy=GY-p.h+ny*p.h;
+      dfx.ps.push({x:wx,y:wy,vx:(Math.random()-.5)*260,vy:-180-Math.random()*240,delay:1.15+Math.random()*.25,life:1.0,r:1.5+Math.random()*2.6,col:gold});
+    }
+    fwaves.push({x:p.x,y:GY-130,t:0,dur:.9,max:520,col:gold});
+    fpillars.push({x:p.x,t:0,dur:1.9,holy:holyV});
+    rumble();magic();tone(70,1.4,'sawtooth',.16,35);
+  }
+}
+function noiseStone(){noise(.7,500,.22,180);rumble()}
+function drawVortex(p,holy,t,sx,sy){
+  const cx=p.x+6,cy=GY+5,col1=holy?'255,215,120':'255,110,40',col2=holy?'150,235,255':'210,70,255';
+  g.save();g.globalCompositeOperation='lighter';
+  const rg=g.createRadialGradient(cx,cy,2,cx,cy,120*sx);rg.addColorStop(0,`rgba(${col2},${.75*sy})`);rg.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=rg;g.beginPath();g.ellipse(cx,cy,120*sx,36*sx,0,0,7);g.fill();g.restore();
+  for(let i=0;i<4;i++){
+    g.save();g.translate(cx,cy);g.scale(1,.32);g.strokeStyle=`rgba(${i%2?col2:col1},${.85*sy})`;g.lineWidth=(10-i*1.5)*sy;
+    g.setLineDash([26+i*8,20]);g.lineDashOffset=(i%2?-1:1)*t*(220+i*60);g.beginPath();g.arc(0,0,(30+i*24)*sx,0,7);g.stroke();g.restore();
+  }
+  g.save();g.fillStyle=holy?'rgba(20,45,80,.9)':'rgba(30,4,20,.92)';g.beginPath();g.ellipse(cx,cy,34*sx,11*sx,0,0,7);g.fill();g.restore();
+}
+function drawCracks(p,t,prog){
+  g.save();g.translate(p.x,GY);g.scale(-1,1);g.strokeStyle=`rgba(40,32,30,${.85*prog})`;g.lineWidth=2.4*Math.max(1,p.sc*2.5);g.lineCap='round';
+  for(const pts of dfx.cracks){const n=Math.max(1,Math.floor(pts.length*prog));g.beginPath();for(let i=0;i<n;i++){const [nx,ny]=pts[i];const lx=(nx-p.ax)*p.w,ly=-p.h+ny*p.h;if(i===0)g.moveTo(lx,ly);else g.lineTo(lx,ly)}g.stroke()}
+  g.restore();
+}
+function drawDeathFx(d){
+  const fx=dfx;if(!fx)return;
+  fx.t+=d;const t=fx.t,p=fx.p,holy=fx.holyV;
+  const fadeOut=(u)=>Math.max(0,1-u);
+  if(t>fx.dur+.3){dfx=null;return}
+  g.save();
+  if(fx.kind===1){ /* пыль по силуэтам */
+    const ba=Math.max(0,1-t/.85);
+    if(ba>0)blitFull(p.im,p.im.width,p.im.height,p,Math.sin(t*60)*2*ba,0,0,ba);
+    g.globalCompositeOperation='lighter';
+    for(const s of fx.ps){if(t<s.delay)continue;const a=(t-s.delay)/s.life;if(a>=1)continue;
+      const tt=t-s.delay,x=s.x+s.vx*tt+Math.sin(tt*7+s.ph)*10*tt,y=s.y+s.vy*tt-35*tt;
+      g.globalAlpha=(1-a);g.fillStyle=`rgba(${s.col},1)`;g.beginPath();g.arc(x,y,s.r*(1-a*.4),0,7);g.fill()}
+  }else if(fx.kind===2){ /* сгорание/вознесение */
+    const u=cl(t/1.3),cutRow=p.im.height*(1-ease(u));
+    /* световой столб позади */
+    g.save();g.globalCompositeOperation='lighter';
+    const pw=44+70*Math.sin(cl(t/1.4)*Math.PI),bx0=p.x-pw/2;
+    const lg=g.createLinearGradient(0,GY,0,GY-480);lg.addColorStop(0,holy?'rgba(255,230,150,.7)':'rgba(255,100,30,.65)');lg.addColorStop(1,'rgba(255,200,100,0)');
+    g.fillStyle=lg;g.fillRect(bx0,GY-480,pw,480);g.restore();
+    if(cutRow>2)blitSub(p,0,0,p.im.width,cutRow,0,0,0,1,1);
+    if(u<1){ /* кромка сгорания */
+      const cy=GY-p.h+(cutRow/p.im.height)*p.h,cw=p.w*.55*(1-u*.4);
+      g.save();g.globalCompositeOperation='lighter';
+      const cg=g.createLinearGradient(p.x-cw,0,p.x+cw,0);cg.addColorStop(0,'rgba(255,200,80,0)');cg.addColorStop(.5,holy?'rgba(255,248,220,.95)':'rgba(255,160,50,.95)');cg.addColorStop(1,'rgba(255,200,80,0)');
+      g.fillStyle=cg;g.fillRect(p.x-cw,cy-4,cw*2,8);g.restore();
+      if(Math.random()<.85){const px=p.x+(Math.random()-.5)*p.w*.5;
+        fx.ps.push({sparkLine:true,x:px,y:cy,vx:(Math.random()-.5)*35,vy:-50-Math.random()*70,t0:t,life:.8+Math.random()*.5,col:holy?'255,235,160':'255,120,40'})}
+    }
+    for(let i=fx.ps.length-1;i>=0;i--){const s=fx.ps[i];if(s.sparkLine){const a=(t-s.t0)/s.life;if(a>=1){fx.ps.splice(i,1);continue}s.x+=s.vx*d;s.y+=s.vy*d;g.save();g.globalCompositeOperation='lighter';g.globalAlpha=1-a;g.fillStyle=`rgba(${s.col},1)`;g.beginPath();g.arc(s.x,s.y,2.2*(1-a*.5),0,7);g.fill();g.restore()}}
+    for(const s of fx.ps){if(s.sparkLine)continue;if(t<s.delay)continue;const a=(t-s.delay)/s.life;if(a>1)continue;
+      const x=p.x+s.ox+Math.sin(a*6+s.ph)*14,yy=GY-80-s.u*p.h*.6-(a*150);
+      if(s.feather){g.save();g.translate(x,yy);g.rotate(Math.sin(a*8+s.ph)*.6);g.globalAlpha=1-a;g.fillStyle='rgba(255,255,245,.95)';g.beginPath();g.ellipse(0,0,2.2,s.r,0,0,7);g.fill();g.restore()}
+      else{g.save();g.globalCompositeOperation='lighter';g.globalAlpha=1-a;g.fillStyle=holy?'rgba(255,230,140,1)':'rgba(255,110,35,1)';g.beginPath();g.arc(x,yy,s.r*(1-a*.5),0,7);g.fill();g.restore()}
+    }
+  }else if(fx.kind===3){ /* разрез надвое */
+    const {top,bot,W,H}=fx;
+    const u=cl((t-.3)/1.4);
+    const sep=ease(cl(t/.35))*6;
+    blitFull(bot.cv,W,H,p,0,sep*.4,sep*.012,fx.t<1.15?1:Math.max(0,1-(t-1.15)/.6));
+    const dxU=ease(cl((t-.25)/1.4))*85,dyU=t>.28?-(35*Math.sin(cl((t-.28)/.6)*Math.PI))+150*Math.pow(Math.max(0,t-.3),1.6):0;
+    blitFull(top.cv,W,H,p,dxU,dyU,-.42*cl(t-.25),fx.t<1.15?1:Math.max(0,1-(t-1.15)/.6));
+    if(t<.7){g.save();g.globalCompositeOperation='lighter';const a=t<.35?1:1-(t-.35)/.35,c=fx.cut;
+      g.strokeStyle=`rgba(255,250,220,${a})`;g.lineWidth=8*a+1;g.beginPath();g.moveTo(c.x1,c.y1);g.lineTo(c.x2,c.y2);g.stroke();
+      g.strokeStyle=holy?`rgba(255,210,100,${a*.8})`:`rgba(255,90,30,${a*.8})`;g.lineWidth=20*a;g.beginPath();g.moveTo(c.x1,c.y1);g.lineTo(c.x2,c.y2);g.stroke();g.restore();
+      if(Math.random()<.6)spark(p.x+(Math.random()-.5)*60,GY-130,6,'255,230,140');
+    }
+    if(t>.9&&t<1.6){ /* лёгкий огонь/свет на разрезе */if(Math.random()<.5)spark(p.x+40,GY-110,4,holy?'255,225,130':'255,120,45')}
+  }else if(fx.kind===4){ /* петрификация и падение статуи */
+    const st=fx.stone;
+    if(t<.45){blitFull(p.im,p.im.width,p.im.height,p,0,0,0,1);blitFull(st.cv,st.W,st.H,p,0,0,0,ease(t/.4))}
+    else if(t<1.15){const sh=(t-.45)*3;blitFull(st.cv,st.W,st.H,p,(Math.random()-.5)*sh,0,0,1);drawCracks(p,t,cl((t-.45)/.6))}
+    else{const ft=t-1.15,ang=Math.min(1.42,ease(cl(ft/.42))*1.42)+(t>1.57?Math.sin((t-1.57)*22)*.04*Math.exp(-(t-1.57)*6):0);
+      const fa=fx.t<1.72?1:Math.max(0,1-(t-1.72)/.4);
+      if(ang>1.2&&!fx.imp){fx.imp=true;dust(p.x+65,40);dust(p.x+10,25);rumble();
+        for(let i=0;i<240;i++)fx.ps.push({gx:p.x+(Math.random()-.2)*150,gy:GY-10-Math.random()*80,vx:(Math.random()-.5)*110,vy:-30-Math.random()*90,delay:t+Math.random()*.12,life:.8+Math.random()*.5})}
+      /* падение вокруг точки ног */
+      g.save();g.translate(p.x,GY);g.rotate(ang);g.translate(-p.x,-GY);blitFull(st.cv,st.W,st.H,p,0,0,0,fa);drawCracks(p,t,1);g.restore();
+      for(const s of fx.ps){if(t<s.delay)continue;const a=(t-s.delay)/s.life;if(a>=1)continue;const tt=t-s.delay,x=s.gx+s.vx*tt,y=Math.min(GY+4,s.gy+s.vy*tt+150*tt*tt);
+        g.save();g.globalAlpha=(1-a)*.8;g.fillStyle='#bdb6b0';g.beginPath();g.arc(x,y,2.5*(1-a*.3),0,7);g.fill();g.restore()}
+    }
+  }else if(fx.kind===5){ /* воронка-портал */
+    const u=cl(t/1.15),s=1-u*.28,dy=ease(u)*155,tilt=u*.45;
+    /* сжимаем/опускаем фигуру в портал и отсекаем ниже земли */
+    const topY=GY+dy-p.h*s,visFrac=cl((GY-topY)/(p.h*s),0,1);
+    if(visFrac>0.01){
+      blitSub({...p,w:p.w*s,h:p.h*s},0,0,p.im.width,p.im.height*visFrac,0,dy,tilt,1-u*.3,1);
+    }
+    drawVortex(p,holy,t,Math.max(0,1-Math.max(0,(t-1.15)/.4)),Math.min(1,t*4));
+    for(const s of fx.ps){if(!s.orb)continue;const prog=cl(t/1.15);s.a+=s.sp*d;const rr=s.r*(1-prog*.92),cx=p.x+6+Math.cos(s.a)*rr,cy=GY+5+Math.sin(s.a)*rr*.32-prog*10;
+      g.save();g.globalCompositeOperation='lighter';g.globalAlpha=.85*(1-Math.max(0,(t-1.1)/.3));g.fillStyle=holy?'rgba(255,225,130,1)':'rgba(255,110,40,1)';g.beginPath();g.arc(cx,cy,2.4,0,7);g.fill();g.restore()}
+    if(t>1.15&&!fx.imp){fx.imp=true;spark(p.x,GY-20,40,holy?'255,230,140':'255,120,40');dust(p.x,20);rumble()}
+  }else{ /* №6 королева */
+    const u=cl(t/1.15),cutRow=p.im.height*(1-ease(u));
+    if(cutRow>2)blitSub(p,0,0,p.im.width,cutRow,0,0,0,1,1);
+    if(u<1){const cy=GY-p.h+(cutRow/p.im.height)*p.h;g.save();g.globalCompositeOperation='lighter';g.fillStyle=holy?'rgba(255,250,220,.95)':'rgba(255,160,60,.95)';g.fillRect(p.x-60,cy-6,120,12);g.restore();
+      spark(p.x+(Math.random()-.5)*50,cy,5,holy?'255,235,160':'255,120,40')}
+    g.save();g.globalCompositeOperation='lighter';
+    for(const s of fx.ps){if(t<s.delay)continue;const a=(t-s.delay)/s.life;if(a>=1)continue;const tt=t-s.delay,x=s.x+s.vx*tt,y=s.y+s.vy*tt+240*tt*tt;
+      g.globalAlpha=1-a;g.fillStyle=`rgba(${s.col},1)`;g.beginPath();g.arc(x,y,s.r*(1-a*.4),0,7);g.fill()}
+    g.restore();
+  }
+  g.restore();
 }
 function drawArenaFX(d){
   for(let i=fpillars.length-1;i>=0;i--){const p=fpillars[i];p.t+=d;const u=p.t/p.dur;if(u>=1){fpillars.splice(i,1);continue}
-    const a=1-u,w=(1-u*.55)*78,q=g.createLinearGradient(p.x-w,0,p.x+w,0),c=p.holy?'255,240,190':'255,130,50';
+    const a=1-u,w=(1-u*.55)*90,q=g.createLinearGradient(p.x-w,0,p.x+w,0),c=p.holy?'255,240,190':'255,130,50';
     q.addColorStop(0,'rgba(255,200,100,0)');q.addColorStop(.5,`rgba(${c},${a*.85})`);q.addColorStop(1,'rgba(255,200,100,0)');
-    g.fillStyle=q;g.fillRect(p.x-w,15,w*2,GY-15);
+    g.save();g.globalCompositeOperation='lighter';g.fillStyle=q;g.fillRect(p.x-w,15,w*2,GY-15);g.restore();
   }
   for(let i=fwaves.length-1;i>=0;i--){const v=fwaves[i];v.t+=d;if(v.t<0)continue;const u=v.t/v.dur;
     if(u>=1){fwaves.splice(i,1);continue}
-    g.strokeStyle=`rgba(${v.col},${(1-u)*.85})`;g.lineWidth=7*(1-u)+1.5;g.beginPath();g.arc(v.x,v.y,15+v.max*u,0,7);g.stroke()}
+    g.save();g.globalCompositeOperation='lighter';g.strokeStyle=`rgba(${v.col},${(1-u)*.85})`;g.lineWidth=7*(1-u)+1.5;g.beginPath();g.arc(v.x,v.y,15+v.max*u,0,7);g.stroke();g.restore()}
 }
 
 /* scene */
@@ -560,7 +670,7 @@ function fightFrame(dt){
   if(!hitDone&&T>=h){T=h;stop=.12;hitDone=true;const v=VX[f.v.t];
     spark(v-42,318,34,arena?(white?'255,232,150':'255,120,45'):(magicHit?(white?'255,225,120':'215,120,255'):null));dust(v,16);
     if(arena){if(f.v.t==='k')stop=.42;else if(f.v.t==='q')stop=.3;
-      spawnShards(f.v.c,f.v.t);shakeAmp={p:0,n:2,r:4,b:1,q:7,k:12}[f.v.t]||0;
+      spawnDeathFx(f.v.c,f.v.t);shakeAmp={p:0,n:2,r:4,b:1,q:7,k:12}[f.v.t]||0;
       ({p:()=>sand(),n:()=>neigh(),r:()=>rumble(),b:()=>magic(),q:()=>{clang2();rumble()},k:()=>{rumble();tone(55,.9,'sine',.5,35)}})[f.v.t]()}}
   const zin=ease((T-h+.57)/.5)*(1-ease((T-h-.6)/.8)),after=T-h,shake=shakeAmp;shakeAmp*=.86;
   const z=Math.max(1+.08*zin,1+shake/90),jx=shake*Math.sin(performance.now()*.083),jy=shake*Math.cos(performance.now()*.097),cx=282,cy=372;
@@ -571,7 +681,7 @@ function fightFrame(dt){
   cam(!white,cx);
   slot='v';victim(f.v,f.v.c,f.v.t,f.a.t,T);
   slot='a';attacker(f.a.c,f.a.t,f.v.t,T);
-  if(arena){drawShards(d);drawArenaFX(d)}
+  if(arena){if(hitDone)drawDeathFx(d);drawArenaFX(d)}
   slot=null;
   if(hitDone&&after<.22){const a=1-after/.22;(magicHit&&!white?glow2:glow)(VX[f.v.t]-42,318,26+70*(1-a),a)}
   for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.x+=p.vx*d;p.y+=p.vy*d;p.vy+=420*d;p.life-=d*2.1;if(p.life<=0){sparks.splice(i,1);continue}
@@ -584,7 +694,7 @@ if(T>=END[f.a.t])endFight();
 function startFight(a,v,then){
   HIT.p=2;END.p=4.7; /* пешке нужно время дойти */
   if(a.t!=='p'){const lead=WALK[PRE[a.c][a.t]]?LEAD:0;HIT[a.t]=HIT0[a.t]+lead;END[a.t]=END0[a.t]+lead}
-  fight={a,v,then};T=0;done={};parts=[];shards=[];fwaves=[];fpillars=[];shakeAmp=0;stop=0;hitDone=false;pose={};ghosts=[];sparks=[];paintScene(v.c);
+  fight={a,v,then};T=0;done={};parts=[];shards=[];fwaves=[];fpillars=[];dfx=null;shakeAmp=0;stop=0;hitDone=false;pose={};ghosts=[];sparks=[];paintScene(v.c);
   bc.style.display='none';fc.style.display='block';
   $('status').textContent=NAME[a.t]+' бьёт '+ACC[v.t]+' · нажмите, чтобы пропустить';
 }
