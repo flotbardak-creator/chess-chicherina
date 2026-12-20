@@ -61,7 +61,7 @@ button.main{background:#c99a3a;color:#241a38;border-color:#c99a3a;font-weight:70
 #ask{z-index:7}
 @media (orientation:landscape) and (max-height:600px){#start{padding-top:8px}#start h2{font-size:20px;margin:0}#start h2 br{content:"";display:none}#start button{padding-top:6px;padding-bottom:6px}#start{padding-bottom:8px}#sides b{font-size:16px;margin-top:2px}#start .lbl{margin-top:8px}#sides canvas{width:auto;height:32vh;max-width:100%;margin:0 auto}#cont{margin-top:8px}}
 </style></head><body><main>
-<header><h1>Шахматы на Чичерина <small style="font:600 12px system-ui,sans-serif;color:#c99a3a">v46.2 «Арена»</small></h1><button id="open" aria-label="Меню">☰</button></header>
+<header><h1>Шахматы на Чичерина <small style="font:600 12px system-ui,sans-serif;color:#c99a3a">v46.3 «Арена»</small></h1><button id="open" aria-label="Меню">☰</button></header>
 <div id="status">Загрузка…</div>
 <canvas id="board" width="1200" height="1500"></canvas>
 <canvas id="fight" width="1200" height="1320"></canvas>
@@ -1011,8 +1011,7 @@ document.addEventListener('visibilitychange',()=>{if(!ac)return;document.hidden?
   for(const k in SRC){const i=new Image();i.src=SRC[k];IM[k]=i;await i.decode()}
   for(const k in ART_SRC){const i=new Image();i.src=ART_SRC[k];IM_A[k]=i;await i.decode()}
   for(const bk of ['r_block','r_hit','n_block','p_block','s_block','q_block'])if(IM_A[bk]){IM[bk]=IM_A[bk];AX[bk]=ART_META[bk].ax;SC[bk]=ART_META[bk].sc;}
-  applyArenaArt(arena);
-  load();sideLabels();atStart=true;refresh();showStart();requestAnimationFrame(loop);document.body.dataset.ok=1;
+  load();applyArenaArt(arena);sideLabels();atStart=true;refresh();showStart();requestAnimationFrame(loop);document.body.dataset.ok=1;
 })();
 </script><script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js')</script>
 </body></html>
