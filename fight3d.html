@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="icon" href="data:,">
+<title>3D-Арена — Ангел против Демона (прототип)</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0a12;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#f5ead0;touch-action:none}
+  #wrap{position:fixed;inset:0}
+  canvas{display:block;width:100%;height:100%}
+  #top{position:fixed;top:0;left:0;right:0;padding:12px 14px 26px;background:linear-gradient(rgba(6,6,14,.78),rgba(6,6,14,0));pointer-events:none}
+  h1{margin:0;font-size:19px;letter-spacing:.4px;color:#ffe7ad;text-shadow:0 2px 12px #000}
+  #sub{font-size:12px;opacity:.85;margin-top:3px}
+  #bars{display:flex;justify-content:space-between;margin-top:10px;gap:10px}
+  .bcol{flex:1;max-width:42%}
+  .bname{font-size:13px;font-weight:700;text-shadow:0 1px 6px #000;margin-bottom:4px}
+  .bar{height:8px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden;border:1px solid rgba(255,255,255,.22)}
+  .fill{height:100%;width:100%;transition:width .2s}
+  #fa{background:linear-gradient(90deg,#ffe082,#ff9f1c)}
+  #fb{background:linear-gradient(90deg,#ff3b1f,#b3122e)}
+  #phase{position:fixed;top:104px;left:0;right:0;text-align:center;font-size:15px;font-weight:700;color:#ffe9b8;text-shadow:0 2px 10px #000;pointer-events:none}
+  #panel{position:fixed;bottom:0;left:0;right:0;padding:10px 10px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(rgba(6,6,14,0),rgba(6,6,14,.88));display:flex;flex-wrap:wrap;gap:7px;justify-content:center}
+  button{background:rgba(34,28,52,.92);color:#ffe8ba;border:1px solid rgba(255,205,110,.45);padding:10px 14px;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer}
+  button.on{background:#7a5a1c;border-color:#ffd166;color:#fff}
+  #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#0b0a12;font-size:16px;color:#ffd98a;z-index:10;text-align:center;padding:20px}
+  #err{position:fixed;bottom:70px;left:10px;right:10px;color:#ff8080;font-size:12px;pointer-events:none;white-space:pre-wrap}
+</style>
+<script type="importmap">
+{"imports":{"three":"./three.module.js","three/addons/":"./jsm/"}}
+</script>
+</head>
+<body>
+<div id="wrap"></div>
+<div id="load"><div style="font-size:30px;margin-bottom:10px">⚔️</div><div id="loadTxt">Загружаю 3D-модели и анимации…</div></div>
+<div id="top">
+  <h1>3D-Арена · Прототип</h1>
+  <div id="sub">Настоящие 3D-модели, скелетные анимации и объёмное сгорание</div>
+  <div id="bars">
+    <div class="bcol"><div class="bname">😇 Ангел (Небеса)</div><div class="bar"><div class="fill" id="fa"></div></div></div>
+    <div class="bcol" style="text-align:right"><div class="bname" style="text-align:right">👿 Демон (Преисподняя)</div><div class="bar"><div class="fill" id="fb" style="margin-left:auto"></div></div></div>
+  </div>
+</div>
+<div id="phase">Загрузка…</div>
+<div id="panel">
+  <button id="btnHell">🔥 Преисподняя</button>
+  <button id="btnHeaven">😇 Небеса</button>
+  <button id="btnReplay">↻ Новый бой</button>
+  <button id="btnSlow">⏱ Замедление 0.5×</button>
+  <button id="btnOrbit">🎥 Авто-камера: вкл</button>
+</div>
+<div id="err"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from './jsm/loaders/GLTFLoader.js';
+
+window.addEventListener('error', e => { document.getElementById('err').textContent = 'Ошибка: ' + (e.message || e); });
+
+const wrap = document.getElementById('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+wrap.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, innerWidth/innerHeight, 0.1, 160);
+
+window.addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+/* ---------- текстуры процедурные ---------- */
+function glowTexture(){
+  const c=document.createElement('canvas'); c.width=c.height=128;
+  const x=c.getContext('2d'), g=x.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'rgba(255,255,255,1)'); g.addColorStop(.25,'rgba(255,245,210,.85)'); g.addColorStop(.6,'rgba(255,160,40,.3)'); g.addColorStop(1,'rgba(255,80,0,0)');
+  x.fillStyle=g; x.fillRect(0,0,128,128); return new THREE.CanvasTexture(c);
+}
+const glowTex = glowTexture();
+
+function featherTexture(){
+  const c=document.createElement('canvas'); c.width=128; c.height=256;
+  const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,256);
+  g.addColorStop(0,'rgba(255,250,225,0)'); g.addColorStop(.15,'rgba(255,250,230,.95)'); g.addColorStop(.8,'rgba(255,232,160,.95)'); g.addColorStop(1,'rgba(255,200,90,.9)');
+  x.fillStyle=g;
+  x.beginPath(); x.moveTo(64,4); x.bezierCurveTo(118,45,112,180,64,250); x.bezierCurveTo(16,180,10,45,64,4); x.fill();
+  x.strokeStyle='rgba(255,255,255,.9)'; x.lineWidth=3; x.beginPath(); x.moveTo(64,12); x.lineTo(64,240); x.stroke();
+  const t=new THREE.CanvasTexture(c); return t;
+}
+
+function stoneTexture(holy){
+  const c=document.createElement('canvas'); c.width=c.height=512; const x=c.getContext('2d');
+  x.fillStyle = holy ? '#cfc4ab' : '#2a2228'; x.fillRect(0,0,512,512);
+  for(let i=0;i<9000;i++){ const v=holy?(170+Math.random()*60|0):(25+Math.random()*35|0); x.fillStyle=`rgba(${v},${holy?v-8:v-6},${holy?v-20:v})`; x.fillRect(Math.random()*512,Math.random()*512,3,3); }
+  x.strokeStyle = holy ? 'rgba(120,100,65,.5)' : 'rgba(10,6,10,.8)'; x.lineWidth=3;
+  for(let i=0;i<8;i++){ const p=i*64; x.strokeRect(p,0,64,512); x.strokeRect(0,p,512,64); }
+  if(!holy){
+    x.strokeStyle='rgba(255,95,20,.85)'; x.lineWidth=2;
+    for(let i=0;i<22;i++){ let px=Math.random()*512,py=Math.random()*512; x.beginPath(); x.moveTo(px,py); for(let k=0;k<5;k++){px+=(Math.random()-.5)*50;py+=(Math.random()-.5)*50;x.lineTo(px,py);} x.stroke(); }
+  }else{
+    x.strokeStyle='rgba(255,230,150,.45)'; x.lineWidth=2; x.beginPath(); x.arc(256,256,180,0,7); x.stroke(); x.beginPath(); x.arc(256,256,215,0,7); x.stroke();
+  }
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(2,2); return t;
+}
+
+/* ---------- сцена, свет и арены ---------- */
+const hemi = new THREE.HemisphereLight(0xffffff, 0x333344, 0.8); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+sun.position.set(5, 10, 6); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left=-8; sun.shadow.camera.right=8; sun.shadow.camera.top=8; sun.shadow.camera.bottom=-8;
+sun.shadow.camera.near=1; sun.shadow.camera.far=35; sun.shadow.bias=-0.0004;
+scene.add(sun);
+const rimLight = new THREE.DirectionalLight(0xffaa55, 1.1); rimLight.position.set(-6, 4, -6); scene.add(rimLight);
+const fireLight = new THREE.PointLight(0xff6a1a, 0, 14, 1.5); scene.add(fireLight);
+const clashLight = new THREE.PointLight(0xffd080, 0, 8, 2); scene.add(clashLight);
+
+const envGroup = new THREE.Group(); scene.add(envGroup);
+let arena = 'hell';
+let floorMat, outerRingMat;
+
+function buildArena(kind){
+  arena = kind;
+  while(envGroup.children.length) envGroup.remove(envGroup.children[0]);
+  const holy = kind==='heaven';
+  scene.background = new THREE.Color(holy ? 0x243f78 : 0x120508);
+  scene.fog = new THREE.FogExp2(holy ? 0x4a6cb0 : 0x200710, holy ? 0.035 : 0.045);
+  hemi.color.setHex(holy ? 0xfff3d6 : 0xffc0a8); hemi.groundColor.setHex(holy ? 0x6c7aa8 : 0x380a10); hemi.intensity = holy ? 1.15 : 0.75;
+  sun.color.setHex(holy ? 0xfff0c8 : 0xffb08a); sun.intensity = holy ? 2.6 : 2.2;
+  rimLight.color.setHex(holy ? 0xffe08a : 0xff4215);
+  fireLight.color.setHex(holy ? 0xffd57a : 0xff5a18);
+
+  floorMat = new THREE.MeshStandardMaterial({ map: stoneTexture(holy), roughness: holy?0.65:0.85, metalness: holy?0.15:0.05 });
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.6, 0.5, 64), floorMat);
+  disc.position.y=-0.25; disc.receiveShadow=true; envGroup.add(disc);
+
+  outerRingMat = new THREE.MeshBasicMaterial({ color: holy?0xffd66b:0xff5510, transparent:true, opacity:0.85 });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(6.22, 6.5, 64), outerRingMat);
+  ring.rotation.x=-Math.PI/2; ring.position.y=0.012; envGroup.add(ring);
+
+  if(!holy){
+    const lava = new THREE.Mesh(new THREE.CircleGeometry(60, 64), new THREE.MeshBasicMaterial({ color:0x8c1c06 }));
+    lava.rotation.x=-Math.PI/2; lava.position.y=-0.55; envGroup.add(lava);
+  }else{
+    const cloudTex = glowTexture();
+    for(let i=0;i<24;i++){
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map:cloudTex, color:0xffffff, transparent:true, opacity:0.22, depthWrite:false }));
+      const a=i/24*Math.PI*2, r=9+Math.random()*12;
+      sp.position.set(Math.cos(a)*r, -0.8+Math.random()*2.5, Math.sin(a)*r); sp.scale.set(9,5,1); envGroup.add(sp);
+    }
+  }
+  /* колонны/обелиски по кругу */
+  const pilMat = new THREE.MeshStandardMaterial({ color: holy?0xe8d8b0:0x241820, roughness:0.7, metalness:holy?0.3:0.15, emissive:holy?0x221604:0x3a0800 });
+  for(let i=0;i<10;i++){
+    const a=i/10*Math.PI*2;
+    const g=new THREE.Group();
+    const col=new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.4,3.4,8), pilMat); col.position.y=1.2; col.castShadow=true; g.add(col);
+    const cap=new THREE.Mesh(new THREE.BoxGeometry(0.95,0.24,0.95), pilMat); cap.position.y=2.95; g.add(cap);
+    const gem=new THREE.Mesh(new THREE.OctahedronGeometry(0.22), new THREE.MeshBasicMaterial({ color:holy?0xffe58a:0xff4d18 })); gem.position.y=3.4; g.add(gem);
+    g.position.set(Math.cos(a)*7.6,0,Math.sin(a)*7.6); envGroup.add(g);
+  }
+}
+buildArena('hell');
+
+/* ---------- 3D-частицы ---------- */
+const MAXP = 900;
+const pGeo = new THREE.BufferGeometry();
+const pPos = new Float32Array(MAXP*3), pCol = new Float32Array(MAXP*3), pSz = new Float32Array(MAXP);
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos,3));
+pGeo.setAttribute('color', new THREE.BufferAttribute(pCol,3));
+const pMat = new THREE.PointsMaterial({ size:0.15, map:glowTex, vertexColors:true, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false });
+const points = new THREE.Points(pGeo, pMat); points.frustumCulled=false; scene.add(points);
+const parts = [];
+
+function spawnBurst(x,y,z,n,color,speed=4,life=0.9,upBias=2){
+  const c=new THREE.Color(color);
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2, b=(Math.random()-.3)*1.4, s=(0.3+Math.random()*.7)*speed;
+    parts.push({x,y,z, vx:Math.cos(a)*Math.cos(b)*s, vy:Math.abs(Math.sin(b))*s*0.9+upBias*Math.random(), vz:Math.sin(a)*Math.cos(b)*s,
+      life:life*(0.5+Math.random()*0.6), t:0, r:c.r, g:c.g, b:c.b});
+  }
+  if(parts.length>MAXP) parts.splice(0, parts.length-MAXP);
+}
+let ambientTimer=0;
+function updateParts(dt){
+  ambientTimer+=dt;
+  if(ambientTimer>0.28){
+    ambientTimer=0;
+    const col = arena==='hell' ? 0xff6a22 : 0xffe29a;
+    const a=Math.random()*Math.PI*2, r=Math.random()*7;
+    if(parts.length<MAXP) parts.push({x:Math.cos(a)*r, y:0.05, z:Math.sin(a)*r, vx:(Math.random()-.5)*.2, vy:0.6+Math.random()*0.9, vz:(Math.random()-.5)*.2, life:3, t:0, amb:true, ...(()=>{const c=new THREE.Color(col);return {r:c.r,g:c.g,b:c.b}})()});
+  }
+  let n=0;
+  for(let i=parts.length-1;i>=0;i--){
+    const p=parts[i]; p.t+=dt;
+    if(p.t>=p.life){ parts.splice(i,1); continue; }
+    p.x+=p.vx*dt; p.z+=p.vz*dt; p.y+=p.vy*dt;
+    if(!p.amb){ p.vy-=5*dt; if(p.y<0.02){p.y=0.02; p.vy=Math.abs(p.vy)*0.4;} }
+  }
+  for(const p of parts){
+    if(n>=MAXP) break;
+    const f=1-p.t/p.life;
+    pPos[n*3]=p.x; pPos[n*3+1]=p.y; pPos[n*3+2]=p.z;
+    pCol[n*3]=p.r*f; pCol[n*3+1]=p.g*f; pCol[n*3+2]=p.b*f; n++;
+  }
+  pGeo.setDrawRange(0,n); pGeo.attributes.position.needsUpdate=true; pGeo.attributes.color.needsUpdate=true;
+}
+
+/* вспышки и ударные волны */
+const waves=[];
+function shockRing(x,z,color){
+  const m=new THREE.Mesh(new THREE.RingGeometry(0.8,1,48), new THREE.MeshBasicMaterial({color, transparent:true, opacity:0.9, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.position.set(x,0.04,z); scene.add(m); waves.push({m,t:0});
+}
+function updateWaves(dt){
+  for(let i=waves.length-1;i>=0;i--){const w=waves[i]; w.t+=dt; w.m.scale.setScalar(0.8+w.t*4.5); w.m.material.opacity=Math.max(0,0.7-w.t*1.8); if(w.t>0.6){scene.remove(w.m); waves.splice(i,1);}}
+}
+
+/* ---------- модели и доп. элементы ---------- */
+const loader = new GLTFLoader();
+let gltfK, gltfS, gltfW=null, swordNodeTemplate=null, swordLocal=null;
+
+const loadTxt = document.getElementById('loadTxt');
+Promise.all([
+  new Promise((res,rej)=>loader.load('./models/Knight.glb', res, undefined, rej)),
+  new Promise((res,rej)=>loader.load('./models/Skeleton_Warrior.glb', res, undefined, rej)),
+  new Promise((res,rej)=>loader.load('./models/wep/Skeleton_Blade.gltf', res, undefined, rej)),
+]).then(([gk,gs,gw])=>{
+  gltfK=gk; gltfS=gs; gltfW=gw;
+  // сохраним шаблон меча
+  gltfK.scene.traverse(o=>{ if(o.name==='1H_Sword') swordNodeTemplate=o; });
+  if(swordNodeTemplate) swordLocal={p:swordNodeTemplate.position.clone(), q:swordNodeTemplate.quaternion.clone(), s:swordNodeTemplate.scale.clone()};
+  loadTxt.textContent='Строю крылья, рога и шейдеры…';
+  initFighters();
+}).catch(e=>{ loadTxt.textContent='Ошибка загрузки моделей: '+e.message; });
+
+function findClip(clips, reStr){
+  const re=new RegExp(reStr,'i'); const c=clips.find(c=>re.test(c.name)); return c?c.name:null;
+}
+
+function makeWings(featherMat){
+  const g=new THREE.Group();
+  for(const side of [-1,1]){
+    const wing=new THREE.Group();
+    for(let i=0;i<11;i++){
+      const u=i/10;
+      const len=1.55 - u*0.62;
+      const m=new THREE.Mesh(new THREE.PlaneGeometry(0.42,len), featherMat);
+      m.material.side=THREE.DoubleSide;
+      m.position.set(side*(0.22+u*1.05), 0.42 - u*0.48, -0.03-u*0.12);
+      m.rotation.z = -side*(0.55 - u*0.85);
+      m.rotation.y = side*0.22;
+      wing.add(m);
+    }
+    g.add(wing);
+  }
+  return g;
+}
+function makeBatWings(){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({ color:0x241016, emissive:0x3c0508, roughness:0.75, side:THREE.DoubleSide, transparent:true, opacity:0.96 });
+  for(const side of [-1,1]){
+    const shape=new THREE.Shape();
+    shape.moveTo(0,0);
+    shape.lineTo(side*0.75,0.85);
+    shape.quadraticCurveTo(side*1.35,1.35,side*1.75,1.15);
+    shape.quadraticCurveTo(side*1.35,0.85,side*1.42,0.48);
+    shape.quadraticCurveTo(side*1.0,0.42,side*0.95,0.02);
+    shape.quadraticCurveTo(side*0.62,-0.05,side*0.52,-0.38);
+    shape.quadraticCurveTo(side*0.22,-0.18,0,-0.12);
+    const geo=new THREE.ShapeGeometry(shape,12);
+    const m=new THREE.Mesh(geo,mat); m.position.set(side*0.08,0,0); m.rotation.y=side*0.35; m.castShadow=true;
+    g.add(m);
+    // коготь-костяшка по верхнему краю
+    const boneGeo=new THREE.CylinderGeometry(0.022,0.035,1.25,6);
+    const bm=new THREE.Mesh(boneGeo,new THREE.MeshStandardMaterial({color:0x161018,roughness:0.6}));
+    bm.position.set(side*0.62,0.48,-0.03); bm.rotation.z=-side*0.82; g.add(bm);
+  }
+  return g;
+}
+function makeHalo(){
+  const g=new THREE.Group();
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.24,0.028,14,48), new THREE.MeshBasicMaterial({color:0xfff09a}));
+  ring.rotation.x=Math.PI/2-0.45; g.add(ring);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffd66b,transparent:true,opacity:0.55,blending:THREE.AdditiveBlending,depthWrite:false}));
+  sp.scale.set(0.95,0.6,1); g.add(sp);
+  return g;
+}
+function makeHorns(){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial({color:0x1b1214,roughness:0.35,metalness:0.35,emissive:0x280400});
+  for(const side of [-1,1]){
+    const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*0.09,0,0), new THREE.Vector3(side*0.2,0.14,-0.02), new THREE.Vector3(side*0.26,0.3,0.05), new THREE.Vector3(side*0.22,0.42,0.12)]);
+    const geo=new THREE.TubeGeometry(curve,12,0.042,8,false);
+    // заострим вершину по индексам — проще конусный сегмент поверх: используем tube + маленький конус на конце
+    const m=new THREE.Mesh(geo,mat); g.add(m);
+    const tip=new THREE.Mesh(new THREE.ConeGeometry(0.042,0.15,8),mat); tip.position.copy(curve.getPoint(1)); tip.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),curve.getTangent(1).normalize()); g.add(tip);
+  }
+  return g;
+}
+
+/* шейдер 3D-сгорания через onBeforeCompile на MeshStandardMaterial */
+function attachBurnShader(mat, holy){
+  const m=mat.clone();
+  const u={ uBurn:{value:0}, uBaseY:{value:0}, uHeight:{value:2.2}, uHoly:{value:holy?1:0} };
+  m.onBeforeCompile=(shader)=>{
+    Object.assign(shader.uniforms,u);
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>','#include <common>\nvarying vec3 vBurnWorld;')
+      .replace('#include <skinning_vertex>','#include <skinning_vertex>\nvBurnWorld = (modelMatrix * vec4(transformed,1.0)).xyz;');
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>',`#include <common>
+        varying vec3 vBurnWorld; uniform float uBurn; uniform float uBaseY; uniform float uHeight; uniform float uHoly;
+        float bh(vec3 p){p=fract(p*0.3183099+vec3(0.1,0.2,0.3));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+        float bn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+          return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),
+                     mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+      `)
+      .replace('#include <dithering_fragment>',`
+        float hNorm = clamp((vBurnWorld.y-uBaseY)/uHeight, 0.0, 1.0);
+        float n = bn(vBurnWorld*9.0)*0.55 + bn(vBurnWorld*23.0)*0.3 + bn(vBurnWorld*49.0)*0.15;
+        float field = (1.0-hNorm)*0.62 + n*0.38;
+        float d = field - uBurn*1.2;
+        if(d < 0.0) discard;
+        if(d < 0.06){
+          gl_FragColor.rgb = uHoly>0.5 ? vec3(1.0,0.92,0.62)*3.5 : vec3(1.0,0.52,0.12)*3.2;
+        }else if(d < 0.14){
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, uHoly>0.5?vec3(0.38,0.22,0.05):vec3(0.08,0.03,0.02), 0.85);
+        }
+        #include <dithering_fragment>
+      `);
+  };
+  m.customProgramCacheKey=()=>holy?'burnHolyW':'burnHellW';
+  m.userData.u=u; return m;
+}
+
+function buildCharacter(gltf, kind){
+  let ch_swordHolder=null;
+  const root = gltf.scene;
+  const clips = gltf.animations;
+  const holder = new THREE.Group(); scene.add(holder); holder.add(root);
+
+  // нормализуем рост до ~2.05 ед. сцены
+  const box = new THREE.Box3().setFromObject(root);
+  const rawH = box.max.y - box.min.y;
+  const s = 2.05 / rawH;
+  root.scale.setScalar(s);
+  root.position.y = -box.min.y * s;
+
+  const meshes=[], burnMats=[];
+  const isHoly = kind==='angel';
+
+  root.traverse(o=>{
+    if(o.isMesh){
+      o.castShadow=true; o.receiveShadow=true;
+      o.frustumCulled=false;
+      if(isHoly){
+        let pp=o, hide=false;
+        while(pp && pp!==root){ const n=pp.name||''; if(n==='2H_Sword'||n==='1H_Sword_Offhand'||n==='Knight_Helmet'||n==='Badge_Shield'||n==='Round_Shield'||n==='Barbarian') hide=true; pp=pp.parent; }
+        if(hide) o.visible=false;
+      }
+    }
+  });
+  // материалы клонируем и вешаем шейдер сгорания
+  root.updateMatrixWorld(true);
+  const bboxAll = new THREE.Box3().setFromObject(root);
+  root.traverse(o=>{
+    if(o.isMesh && o.visible){
+      const mats=Array.isArray(o.material)?o.material:[o.material];
+      const cloned=mats.map(mat=>{
+        const cm=attachBurnShader(mat, isHoly);
+        if(!isHoly){
+          // демон: тёмная броня и кость
+          if(cm.color){cm.color.multiplyScalar(0.62);cm.color.b=Math.min(1,cm.color.b*1.25);}
+          if('emissive' in cm){cm.emissive=new THREE.Color(0x160203);}
+        }else{
+          if(cm.color) cm.color.multiplyScalar(1.06); if('emissive' in cm){cm.emissive=new THREE.Color(0x2a1d04); cm.emissiveIntensity=0.6;}
+        }
+        burnMats.push(cm); return cm;
+      });
+      o.material=Array.isArray(o.material)?cloned:cloned[0];
+      meshes.push(o);
+    }
+  });
+
+  // оружие демону — меч рыцаря с огненным свечением
+  if(kind==='demon' && gltfW){
+    const slot=root.getObjectByName('handslotr')||root.getObjectByName('handslot.r');
+    if(slot){
+      const wroot=gltfW.scene.clone(true);
+      const swm=new THREE.MeshStandardMaterial({ color:0xff8a3d, map:null, metalness:0.45, roughness:0.3, emissive:0xff5a10, emissiveIntensity:1.9 });
+      // оставим текстурную фактуру через карту из оружия, но усилим огонь:
+      wroot.traverse(o=>{ if(o.isMesh){ if(o.material && o.material.map) swm.map=o.material.map; o.material=swm; o.castShadow=true; } });
+      // слот handslot.r локальные единицы: учтём компенсацию масштаба руки при наследовании root.scale
+      wroot.position.set(0,0,0); wroot.rotation.set(0,0,Math.PI/2); wroot.scale.setScalar(1.15);
+      slot.add(wroot);
+      ch_swordHolder = wroot;
+      // откорректируем масштаб так, чтобы меч был разумной длины (компенсация root scale не нужна — меч в единицах кости, как оригинал)
+    }
+  }
+
+  const head=root.getObjectByName('head')||root.getObjectByName('Head');
+  const spine=root.getObjectByName('spine')||root.getObjectByName('Spine')||root.getObjectByName('torso');
+  let wings=null;
+  if(isHoly){
+    // световые крылья из перьев с аддитивным сиянием
+    const ft=featherTexture();
+    const fm=new THREE.MeshBasicMaterial({ map:ft, color:0xffe6a8, transparent:true, opacity:0.85, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide });
+    wings=makeWings(fm);
+    holder.add(wings);
+    root.updateMatrixWorld(true); holder.updateMatrixWorld(true);
+    const spinePos=new THREE.Vector3(); spine.getWorldPosition(spinePos);
+    const backDir=new THREE.Vector3(0,0,-1).applyQuaternion(root.quaternion).normalize();
+    wings.position.copy(spinePos).add(backDir.multiplyScalar(0.2));
+    wings.position.y=spinePos.y+0.12;
+    wings.rotation.set(0.08, holder.rotation.y, 0);
+    if(spine) spine.attach(wings);
+  }
+
+  let halo=null;
+  if(isHoly && head){
+    halo=makeHalo(); scene.add(halo); // в мировых координатах — без двойного смещения holder
+  }
+  if(!isHoly && head){
+    const horns=makeHorns();
+    // в мировой позе над черепом, затем attach к кости head
+    const hp=new THREE.Vector3(); head.getWorldPosition(hp);
+    const upv=new THREE.Vector3(0,1,0);
+    horns.position.set(hp.x, hp.y+0.1, hp.z);
+    horns.rotation.set(0, holder.rotation.y, 0);
+    head.parent.add(horns); // временно в ту же плоскость? лучше в holder (масштаб сцены)
+    holder.add(horns);
+    horns.position.set(hp.x, hp.y+0.12, hp.z);
+    head.attach(horns);
+    // светящиеся красные глаза
+    const eyeM=new THREE.MeshBasicMaterial({color:0xff3310});
+    for(const side of [-1,1]){ const e=new THREE.Mesh(new THREE.SphereGeometry(0.032,10,10), eyeM); e.position.set(side*0.07,0.08,0.19); head.add(e); }
+  }
+
+  const mixer=new THREE.AnimationMixer(root);
+  const actions={};
+  for(const c of clips) actions[c.name]=mixer.clipAction(c);
+
+  if(isHoly){
+    root.traverse(o=>{ if(o.isMesh){ let p=o, ok=false; while(p){ if(p.name==='1H_Sword') ok=true; p=p.parent; } if(ok){ o.material=new THREE.MeshStandardMaterial({color:0xf4f7ff, metalness:0.45, roughness:0.26, emissive:0x2a2410}); } } });
+  }
+  // все остальные материалы внутри holder (меч демона, крылья, рога — не нимб и не спрайты свечения), которые ещё не имеют шейдера сгорания
+  holder.traverse(o=>{ if(o.isMesh && o.material && !(o.material.isSpriteMaterial)){ (Array.isArray(o.material)?o.material:[o.material]).forEach(mat=>{
+      if(mat && !mat.userData.u){ const bm=attachBurnShader(mat, isHoly); burnMats.push(bm); } }); } });
+  // заменим материалы доп. мешей (у которых остались старые) на шейдерные из списка
+  const toSwap=[];
+  holder.traverse(o=>{ if(o.isMesh && o.material && !o.material.isSpriteMaterial){
+    (Array.isArray(o.material)?o.material:[o.material]).forEach(mat=>{ if(mat && !mat.userData.u) toSwap.push([o,mat]); }); } });
+  for(const [mesh,oldM] of toSwap){ const nm=attachBurnShader(oldM,isHoly); burnMats.push(nm); if(Array.isArray(mesh.material)) mesh.material=mesh.material.map(x=>x===oldM?nm:x); else mesh.material=nm; }
+  return {kind, root, holder, mixer, actions, clips, burnMats, halo, head, meshes, swordHolder:ch_swordHolder, curAction:null, curName:null, burnVal:0, scale:s};
+}
+
+function playAnim(ch, name, {fade=0.15, loop=false, timeScale=1, once=false}={}){
+  if(!name) return null;
+  const a=ch.actions[name]; if(!a) return null;
+  if(ch.curName===name && loop) return a;
+  const prev=ch.curAction;
+  a.reset(); a.setLoop(once||!loop?THREE.LoopOnce:THREE.LoopRepeat, once||!loop?1:Infinity);
+  a.clampWhenFinished=true; a.timeScale=timeScale; a.enabled=true;
+  if(prev && prev!==a){ prev.fadeOut(fade); a.fadeIn(fade); }
+  a.play(); ch.curAction=a; ch.curName=name; return a;
+}
+const pick=(ch,list)=>list.map(r=>findClip(ch.clips,r)).find(Boolean);
+
+let angel=null, demon=null;
+
+function initFighters(){
+  angel=buildCharacter(gltfK,'angel');
+  demon=buildCharacter(gltfS,'demon');
+  document.getElementById('load').style.display='none';
+  resetFight();
+  requestAnimationFrame(tick);
+}
+
+/* ---------- сценарий боя ---------- */
+const homeA=-2.4, homeB=2.4, clashA=-0.78, clashB=0.78;
+let t=0, slowMo=false, autoCam=true, camAngle=0.55, camShake=0, manualOrbit=0, burnLight=0, fightOver=false;
+const hpAEl=document.getElementById('fa'), hpBEl=document.getElementById('fb'), phaseEl=document.getElementById('phase');
+
+function resetFighter(ch,x,faceY,idleName){
+  if(!ch)return;
+  ch.holder.position.set(x,0,0);
+  ch.holder.rotation.set(0,faceY,0);
+  ch.burnVal=0; ch.mixer.timeScale=1;
+  for(const m of getBurnMats(ch)) if(m.userData.u) m.userData.u.uBurn.value=0;
+  for(const a of Object.values(ch.actions)){ a.stop(); a.reset(); a.fadeIn(0); }
+  ch.curAction=null; ch.curName=null;
+  const id=pick(ch,['^Idle_Combat$','^Idle$']); if(id) playAnim(ch,id,{loop:true,fade:0.05});
+  ch.holder.visible=true;
+}
+
+function resetFight(){
+  t=0; fightOver=false; burnLight=0; camShake=0; manualOrbit=0;
+  for(const w of waves) scene.remove(w.m); waves.length=0; parts.length=0; pGeo.setDrawRange(0,0);
+  clashLight.intensity=0;
+  resetFighter(angel, homeA, Math.PI/2);
+  resetFighter(demon, homeB, -Math.PI/2);
+  fireLight.intensity=0;
+  hpAEl.style.width='100%'; hpBEl.style.width='100%';
+  if(!audioOn){ /* включим по первому клику */ }
+}
+
+/* звук синтезом */
+let audioOn=false, ac=null;
+function soundInit(){ if(!ac){ try{ac=new (window.AudioContext||window.webkitAudioContext)(); audioOn=true;}catch(e){} } }
+function clang(heavy=false){
+  if(!audioOn)return;
+  const now=ac.currentTime;
+  for(const f of (heavy?[420,618,940]:[640,980,1420])){
+    const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(f,now);o.frequency.exponentialRampToValueAtTime(f*0.7,now+0.25);
+    g.gain.setValueAtTime(0.12,now);g.gain.exponentialRampToValueAtTime(0.0001,now+(heavy?0.5:0.3));
+    o.connect(g).connect(ac.destination);o.start(now);o.stop(now+0.6);
+  }
+}
+function whoosh(){
+  if(!audioOn)return;
+  const b=ac.createBuffer(1,ac.sampleRate*0.3,ac.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+  const s=ac.createBufferSource();s.buffer=b;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=600;const g=ac.createGain();g.gain.value=0.18;
+  s.connect(f).connect(g).connect(ac.destination);s.start();
+}
+
+/* вспомогательные функции движения */
+const moveA=(u,x0,x1)=>{ angel.holder.position.x=x0+(x1-x0)*u; };
+const moveB=(u,x0,x1)=>{ demon.holder.position.x=x0+(x1-x0)*u; };
+const ease=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
+let flags={};
+
+function updateFight(dt){
+  if(!angel||!demon) return;
+  const rate = slowMo?0.5:1;
+  t += dt*rate;
+
+  // однократные события на таймлайне
+  const fireOnce=(key,tt,fn)=>{ if(t>=tt && !flags[key]){ flags[key]=true; fn(); } };
+
+  /* --- фазы сценария --- */
+  if(t<1.0){
+    phaseEl.textContent='Ангел Небес против Демона Преисподней';
+    resetIf('intro', ()=>{
+      playAnim(angel,pick(angel,['^Idle_Combat$','^Idle$']),{loop:true});
+      playAnim(demon,pick(demon,['^Idle_Combat$','^Idle$']),{loop:true});
+    });
+  }else if(t<2.25){
+    phaseEl.textContent='Сближение';
+    resetIf('approach', ()=>{
+      playAnim(angel,pick(angel,['^Walking_A$','^Running_A$']),{loop:true});
+      playAnim(demon,pick(demon,['^Walking_A$','^Running_A$']),{loop:true});
+    });
+    moveA(ease((t-1.0)/1.25), homeA, clashA);
+    moveB(ease((t-1.0)/1.25), homeB, clashB);
+  }else if(t<4.0){
+    /* удар ангела -> блок демона */
+    phaseEl.textContent='Ангел атакует — Демон блокирует';
+    resetIf('atk1', ()=>{
+      playAnim(angel,pick(angel,['Slice_Diagonal','Attack_Chop']),{once:true,timeScale:1.05,fade:0.08});
+      playAnim(demon,pick(demon,['^Block$','Block_Idle']),{loop:true,fade:0.12});
+      whoosh();
+    });
+    moveA(ease((t-2.25)/0.5), clashA, clashA+0.12);
+  }
+  fireOnce('clash1',2.86,()=>{
+    playAnim(demon,pick(demon,['Block_Hit','^Block$']),{once:true,fade:0.06,timeScale:1.25});
+    setTimeout(()=>{ if(!fightOver && t<3.9) playAnim(demon,pick(demon,['^Block$']),{loop:true,fade:0.15}); },420);
+    sparkBurst();
+    hpBEl.style.width='88%';
+  });
+
+  if(t>=4.0 && t<5.7){
+    phaseEl.textContent='Контратака Демона — парирование Ангела';
+    resetIf('atk2', ()=>{
+      playAnim(demon,pick(demon,['Slice_Horizontal','Slice_Diagonal']),{once:true,timeScale:1.05,fade:0.1});
+      playAnim(angel,pick(angel,['^Block$','Block_Idle']),{loop:true,fade:0.1});
+      whoosh();
+    });
+  }
+  fireOnce('clash2',4.62,()=>{
+    playAnim(angel,pick(angel,['Block_Hit','^Block$']),{once:true,fade:0.06,timeScale:1.2});
+    setTimeout(()=>{ if(!fightOver && t<5.7) playAnim(angel,pick(angel,['^Block$']),{loop:true,fade:0.15}); },380);
+    sparkBurst(true);
+    hpAEl.style.width='90%';
+  });
+
+  /* ускорение/призраки не нужны — к решающему удару движение к центру */
+  if(t>=5.7 && t<6.5){
+    phaseEl.textContent='Решающий удар Ангела!';
+    resetIf('finisherPrep', ()=>{
+      playAnim(angel,pick(angel,['Running_A','Walking_A']),{loop:true,fade:0.1,timeScale:1.2});
+    });
+    moveA(ease((t-5.7)/0.8), clashA+0.12, -0.32);
+  }
+  if(t>=6.5){
+    resetIf('finisher', ()=>{
+      playAnim(angel,pick(angel,['Attack_Chop','2H_Melee_Attack_Spin','Slice_Diagonal']),{once:true,timeScale:1.05,fade:0.06});
+      playAnim(demon,pick(demon,['^Idle_Combat$']),{loop:true,fade:0.15});
+      whoosh();
+    });
+  }
+  fireOnce('finisherHit',6.95,()=>{
+    phaseEl.textContent='Смертельный удар!';
+    playAnim(demon,pick(demon,['^Hit_A$','Hit_A']),{once:true,timeScale:1.1,fade:0.05});
+    camShake=0.35;
+    sparkBurst(true,1.8);
+    hpBEl.style.width='18%';
+  });
+
+  /* отлет демона и падение */
+  if(t>=7.25 && t<8.4){
+    resetIf('knockback', ()=>{
+      playAnim(demon,pick(demon,['Walking_Backwards','^Hit_B$']),{loop:true,timeScale:1.1,fade:0.08});
+      hpBEl.style.width='0%';
+    });
+    moveB(ease((t-7.25)/1.15), clashB, 2.55);
+  }
+  fireOnce('deathAnim',8.35,()=>{
+    playAnim(demon,pick(demon,['^Death_A$','Death_B','Death']),{once:true,timeScale:1.05,fade:0.12});
+    playAnim(angel,pick(angel,['^Idle_Combat$']),{loop:true,fade:0.3});
+    moveA(0,0,0); // на месте
+  });
+  fireOnce('returnAngel',8.45,()=>{});
+  if(t>=8.4 && t<9.6){
+    // ангел отходит на шаг назад и встаёт в победную стойку
+    const u=ease((t-8.4)/1.2);
+    angel.holder.position.x=-0.32+(homeA*0.6-(-0.32))*u;
+    if(!flags.walkHome){ flags.walkHome=true; playAnim(angel,pick(angel,['^Walking_Backwards$','^Walking_A$']),{loop:true}); }
+    if(t>=9.5 && !flags.idleHome){ flags.idleHome=true; playAnim(angel,pick(angel,['^Idle_Combat$','^Idle$']),{loop:true}); }
+  }
+
+  /* 3D-сгорание тела демона с 9.1с */
+  if(t>=9.1){
+    phaseEl.textContent='Демон сгорает в пламени';
+    const prog=Math.max(0,Math.min(1,(t-9.1)/2.5));
+    setBurn(demon, prog);
+    const dp=new THREE.Vector3(); demon.holder.getWorldPosition(dp);
+    fireLight.position.set(dp.x, 1.4, dp.z);
+    burnLight = Math.sin(prog*Math.PI)*10;
+    if(!flags.fireSound){ flags.fireSound=true; whoosh(); }
+    if(Math.random()<0.6) spawnBurst(dp.x+(Math.random()-.5)*0.7, 0.4+Math.random()*1.1, dp.z+(Math.random()-.5)*0.7, 4, 0xff7020, 1.4, 1.2, 2.5);
+    if(prog>0.92) demon.holder.visible=false;
+  }else if(demon){
+    fireLight.intensity *= 0.9;
+  }
+  fireLight.intensity = burnLight;
+
+  // здоровье демона плавно падает при сгорании
+  if(t>=9.1){ hpBEl.style.width = Math.max(0, 18*(1-(t-9.1)/2.0))+'%'; }
+  if(t>11.6){
+    phaseEl.textContent='Победили Небеса! (нажми «Новый бой» или смени арену)';
+    if(!fightOver){ fightOver=true; }
+  }
+
+  /* halo над головой ангела следует за костью головы */
+  if(angel.halo && angel.head){
+    const v=new THREE.Vector3(); angel.head.getWorldPosition(v);
+    const ws=new THREE.Vector3(); angel.head.getWorldScale(ws);
+    angel.halo.position.set(v.x, angel.holder.position.y + 2.28, v.z);
+  }
+  // подрагивание крыльев мягко анимируем через дыхание (доп. слой поверх скелета)
+  const breath=1+Math.sin(t*2.4)*0.03;
+
+  angel.mixer.update(dt*rate*globalTimeScaleForMixer(dt,t));
+  demon.mixer.update(dt*rate*globalTimeScaleForMixer(dt,t));
+}
+
+function globalTimeScaleForMixer(dt,t){
+  /* лёгкое slow-motion на финальном ударе и в начале сгорания */
+  if(slowMo) return 1;
+  if(t>6.75 && t<7.45) return 0.38;
+  if(t>6.4 && t<=6.75) return 0.65;
+  return 1;
+}
+
+function resetIf(key,fn){ if(!flags[key]){ flags[key]=true; fn(); } }
+function sparkBurst(big=false, mul=1){
+  const p=new THREE.Vector3(angel.holder.position.x+demon.holder.position.x,0,0);
+  const x=p.x*0.5, y=1.35;
+  spawnBurst(x,y,0, Math.round((big?90:45)*mul), 0xffe08a, big?7:5, 0.7, 2);
+  spawnBurst(x,y,0, Math.round(20*mul), 0xffffff, big?5:3, 0.4, 1);
+  shockRing(x,0, 0xffd070);
+  clashLight.position.set(x,y,0); clashLight.intensity=18*mul;
+  camShake=Math.max(camShake,big?0.3:0.14);
+  clang(big);
+}
+function getBurnMats(ch){ return ch.burnMats.filter(m=>m && m.userData.u); }
+function setBurn(ch,v){
+  ch.burnVal=v;
+  for(const m of getBurnMats(ch)) if(m.userData.u){ m.userData.u.uBurn.value=v; m.userData.u.uBaseY.value=ch.holder.position.y; }
+}
+
+/* камера */
+let lastNow=performance.now(), clockT=0;
+function updateCamera(dt){
+  clockT+=dt;
+  const autoA = (autoCam? Math.sin(clockT*0.25)*0.25 : 0.25) + manualOrbit;
+  const ax = angel?angel.holder.position.x:-1.5, bx = demon?demon.holder.position.x:1.5;
+  let midX = (ax+bx)*0.5, dist = 7.6, height = 2.5, lookY = 1.05;
+  if(t>1.0 && t<5.6){ dist = 6.3; height=2.05; lookY=1.2; midX=(ax+bx)*0.5; }
+  if(t>5.6 && t<8.4){ dist = 5.8; height=2.0; lookY=1.15; midX=(ax+bx)*0.5; }
+  if(t>=8.4){ dist = 5.2; height=2.35; lookY=0.55; midX=demon.holder.position.x; }
+  const angle = (autoCam? Math.sin(clockT*0.2)*0.22 : 0.2) + manualOrbit + (t>5.6&&t<8.4? -0.12 : 0);
+  camShake*=0.88;
+  const shx=(Math.random()-.5)*camShake, shy=(Math.random()-.5)*camShake;
+  const tx=midX+Math.sin(angle)*dist, tz=Math.cos(angle)*dist;
+  camera.position.lerp(new THREE.Vector3(tx+shx,height+shy,tz), Math.min(1, dt*7+0.35));
+  camera.lookAt(t>=8.4?midX:midX, lookY, 0);
+}
+
+function tick(now){
+  requestAnimationFrame(tick);
+  const dt=Math.min(0.05,(now-lastNow)/1000); lastNow=now;
+  updateFight(dt);
+  updateParts(dt*(slowMo?0.5:1)); updateWaves(dt*(slowMo?0.5:1));
+  clashLight.intensity*=0.88;
+  updateCamera(dt);
+  renderer.render(scene,camera);
+}
+
+/* управление */
+document.getElementById('btnHell').onclick=()=>{soundInit(); buildArena('hell'); setArenaBtns(); resetFlags(); resetFight();};
+document.getElementById('btnHeaven').onclick=()=>{soundInit(); buildArena('heaven'); setArenaBtns(); resetFlags(); resetFight();};
+document.getElementById('btnReplay').onclick=()=>{soundInit(); resetFlags(); resetFight();};
+document.getElementById('btnSlow').onclick=e=>{slowMo=!slowMo; e.target.classList.toggle('on',slowMo);};
+document.getElementById('btnOrbit').onclick=e=>{autoCam=!autoCam; e.target.textContent='🎥 Авто-камера: '+(autoCam?'вкл':'выкл'); e.target.classList.toggle('on',autoCam);};
+function setArenaBtns(){ document.getElementById('btnHell').classList.toggle('on',arena==='hell'); document.getElementById('btnHeaven').classList.toggle('on',arena==='heaven'); }
+function resetFlags(){ flags={}; }
+
+/* касание — поворот камеры вручную */
+let dragging=false,lastX=0;
+renderer.domElement.addEventListener('pointerdown',e=>{soundInit(); dragging=true; lastX=e.clientX;});
+window.addEventListener('pointerup',()=>dragging=false);
+window.addEventListener('pointermove',e=>{ if(!dragging)return; manualOrbit-=(e.clientX-lastX)*0.008; lastX=e.clientX; });
+
+setArenaBtns();
+
+/* API для автотеста */
+window.__demo={
+  seek(tt){ if(!angel)return false; resetFight(); resetFlags(); t=0;
+    for(let s=0;s<tt;s+=1/30){ updateFight(1/30); }
+    for(let k=0;k<25;k++) updateCamera(1/30); renderer.render(scene,camera); return true; },
+  state(){ return {t, angelX:angel?.holder.position.x, demonX:demon?.holder.position.x, vis: demon?.holder.visible, anA:angel?.curName, anD:demon?.curName}; }
+};
+</script>
+</body>
+</html>
