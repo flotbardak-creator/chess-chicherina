@@ -60,6 +60,7 @@ button.main{background:#c99a3a;color:#241a38;border-color:#c99a3a;font-weight:70
 #start [hidden],#sides[hidden]{display:none}
 #ask{z-index:7}
 @media (orientation:landscape) and (max-height:600px){#start{padding-top:8px}#start h2{font-size:20px;margin:0}#start h2 br{content:"";display:none}#start button{padding-top:6px;padding-bottom:6px}#start{padding-bottom:8px}#sides b{font-size:16px;margin-top:2px}#start .lbl{margin-top:8px}#sides canvas{width:auto;height:32vh;max-width:100%;margin:0 auto}#cont{margin-top:8px}}
+#modes button{flex:1;padding:18px 4px;font-size:16px;line-height:1.2;min-height:64px}#kids3d{background:#3b2a5c;border-color:#c99a3a}
 </style></head><body><main>
 <header><h1>Шахматы на Чичерина <small style="font:600 12px system-ui,sans-serif;color:#c99a3a">v60 «Арена»</small></h1><button id="open" aria-label="Меню">☰</button></header>
 <div id="status">Загрузка…</div>
@@ -90,12 +91,10 @@ button.main{background:#c99a3a;color:#241a38;border-color:#c99a3a;font-weight:70
 <div class="row" id="opp"><button data-m="phone">Телефон</button><button data-m="two">Вдвоём</button></div>
 <div class="row" id="lvl"><button data-l="1">Легко</button><button data-l="2">Средне</button><button data-l="3">Сложно</button></div>
 <div class="lbl">Режим</div>
-<div class="row" id="theme"><button data-t="0">Классика</button><button data-t="1" style="flex:1.7">Арена: ангелы vs демоны</button></div>
+<div class="row" id="modes"><div id="theme" style="display:contents"><button data-t="0">Египет</button><button data-t="1">Ангелы и демоны</button></div><button id="kids3d" onclick="location.href='kids/'">Для детей</button></div>
 <div id="solo"><div class="lbl">За кого играете?</div>
 <div id="sides"><button data-s="w"><canvas width="360" height="340"></canvas><b>Белые</b></button><button data-s="b"><canvas width="360" height="340"></canvas><b>Чёрные</b></button></div></div>
 <button id="duo" class="main" hidden>Играть</button>
-<div class="lbl">Для детей</div>
-<div class="row"><button id="kids3d" class="main" onclick="location.href='kids/'">🎓 3D-сказка и обучение</button></div>
 </div></div>
 <div id="promo" class="sheet">Кем станет пешка?<div class="row"><button data-p="q">Ферзь</button><button data-p="r">Ладья</button><button data-p="b">Слон</button><button data-p="n">Конь</button></div></div>
 <div id="ask" class="sheet">Начать новую партию? Текущая пропадёт.<div class="row"><button id="yes">Да, новая</button><button id="no">Нет</button></div></div>
