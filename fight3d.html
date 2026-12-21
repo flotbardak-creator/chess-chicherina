@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="icon" href="data:,">
-<title>3D-Арена — Ангел против Демона (прототип)</title>
+<title>3D-Арена — Твой Ангел против Демона</title>
 <style>
   html,body{margin:0;height:100%;background:#0b0a12;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#f5ead0;touch-action:none}
   #wrap{position:fixed;inset:0}
@@ -34,7 +34,7 @@
 <div id="wrap"></div>
 <div id="load"><div style="font-size:30px;margin-bottom:10px">⚔️</div><div id="loadTxt">Загружаю 3D-модели и анимации…</div></div>
 <div id="top">
-  <h1>3D-Арена · Прототип</h1>
+  <h1>3D-Арена · Твой Ангел в 3D</h1>
   <div id="sub">Настоящие 3D-модели, скелетные анимации и объёмное сгорание</div>
   <div id="bars">
     <div class="bcol"><div class="bname">😇 Ангел (Небеса)</div><div class="bar"><div class="fill" id="fa"></div></div></div>
@@ -230,7 +230,7 @@ let gltfK, gltfS, gltfW=null, swordNodeTemplate=null, swordLocal=null;
 
 const loadTxt = document.getElementById('loadTxt');
 Promise.all([
-  new Promise((res,rej)=>loader.load('./models/Knight.glb', res, undefined, rej)),
+  new Promise((res,rej)=>loader.load('./models/angel_3d_rigged.glb', res, undefined, rej)),
   new Promise((res,rej)=>loader.load('./models/Skeleton_Warrior.glb', res, undefined, rej)),
   new Promise((res,rej)=>loader.load('./models/wep/Skeleton_Blade.gltf', res, undefined, rej)),
 ]).then(([gk,gs,gw])=>{
@@ -243,6 +243,17 @@ Promise.all([
 }).catch(e=>{ loadTxt.textContent='Ошибка загрузки моделей: '+e.message; });
 
 function findClip(clips, reStr){
+  const names = clips.map(c=>c.name);
+  if(names.includes('idle') && names.includes('slash')){
+    if(reStr.includes('Slice_Diagonal')) return 'slash';
+    if(reStr.includes('Attack_Chop') || reStr.includes('2H_Melee')) return 'chop';
+    if(reStr.includes('Slice_Horizontal')) return 'slash';
+    if(reStr.includes('Block')) return 'block';
+    if(reStr.includes('Hit')) return 'hit';
+    if(reStr.includes('Death')) return 'death';
+    if(reStr.includes('Backwards') || reStr.includes('Walking') || reStr.includes('Running')) return 'walk';
+    return 'idle';
+  }
   const re=new RegExp(reStr,'i'); const c=clips.find(c=>re.test(c.name)); return c?c.name:null;
 }
 
@@ -309,6 +320,7 @@ function makeHorns(){
 
 /* шейдер 3D-сгорания через onBeforeCompile на MeshStandardMaterial */
 function attachBurnShader(mat, holy){
+  if(holy) return mat;
   const m=mat.clone();
   const u={ uBurn:{value:0}, uBaseY:{value:0}, uHeight:{value:2.2}, uHoly:{value:holy?1:0} };
   m.onBeforeCompile=(shader)=>{
@@ -342,125 +354,144 @@ function attachBurnShader(mat, holy){
   m.userData.u=u; return m;
 }
 
+function makeWingsClean(mat){
+  const g=new THREE.Group();
+  for(const side of [-1,1]){
+    for(let i=0;i<9;i++){
+      const u=i/8, len=1.1-u*0.4;
+      const m=new THREE.Mesh(new THREE.PlaneGeometry(0.3,len), mat);
+      m.position.set(side*(0.2+u*0.85), 0.35-u*0.38, -u*0.08);
+      m.rotation.z = -side*(0.5-u*0.8);
+      m.rotation.y = side*0.2;
+      g.add(m);
+    }
+  }
+  return g;
+}
+function attachExact(bone, obj, worldPos, worldQuat, worldScale){
+  bone.updateMatrixWorld(true);
+  const wm = new THREE.Matrix4().compose(worldPos, worldQuat, new THREE.Vector3(worldScale,worldScale,worldScale));
+  const inv = new THREE.Matrix4().copy(bone.matrixWorld).invert();
+  const local = inv.multiply(wm);
+  local.decompose(obj.position, obj.quaternion, obj.scale);
+  bone.add(obj);
+}
+
+function makeGoldSword(){
+  const g=new THREE.Group();
+  const gold=new THREE.MeshStandardMaterial({color:0xe8be5c, metalness:0.4, roughness:0.3, emissive:0x3a2400});
+  const bladeMat=new THREE.MeshStandardMaterial({color:0xfff6cc, metalness:0.25, roughness:0.25, emissive:0xffd25c, emissiveIntensity:1.0});
+  const blade=new THREE.Mesh(new THREE.BoxGeometry(0.055,0.85,0.015), bladeMat); blade.position.y=0.58; g.add(blade);
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(0.04,0.14,4), bladeMat); tip.position.y=1.07; tip.rotation.y=Math.PI/4; g.add(tip);
+  const guard=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.05,0.06), gold); guard.position.y=0.15; g.add(guard);
+  const grip=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.2,8), new THREE.MeshStandardMaterial({color:0x4a2c14})); grip.position.y=0.03; g.add(grip);
+  return g;
+}
+function makeHaloClean(){
+  const g=new THREE.Group();
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.23,0.025,14,48), new THREE.MeshBasicMaterial({color:0xffea88}));
+  ring.rotation.x=Math.PI/2-0.35; g.add(ring);
+  return g;
+}
+
 function buildCharacter(gltf, kind){
-  let ch_swordHolder=null;
-  const root = gltf.scene;
-  const clips = gltf.animations;
-  const holder = new THREE.Group(); scene.add(holder); holder.add(root);
-
-  // нормализуем рост до ~2.05 ед. сцены
-  const box = new THREE.Box3().setFromObject(root);
-  const rawH = box.max.y - box.min.y;
-  const s = 2.05 / rawH;
-  root.scale.setScalar(s);
-  root.position.y = -box.min.y * s;
-
-  const meshes=[], burnMats=[];
   const isHoly = kind==='angel';
+  const holder = new THREE.Group(); scene.add(holder);
+  const root = gltf.scene;
+  holder.add(root);
 
+  // 1) измеряем РЕАЛЬНЫЙ вертикальный размер по скиннутым вершинам (если анимаций нет — обычным)
+  root.updateMatrixWorld(true);
+  const box=new THREE.Box3(), v=new THREE.Vector3(); box.makeEmpty();
   root.traverse(o=>{
-    if(o.isMesh){
-      o.castShadow=true; o.receiveShadow=true;
+    if(o.isSkinnedMesh){
       o.frustumCulled=false;
-      if(isHoly){
-        let pp=o, hide=false;
-        while(pp && pp!==root){ const n=pp.name||''; if(n==='2H_Sword'||n==='1H_Sword_Offhand'||n==='Knight_Helmet'||n==='Badge_Shield'||n==='Round_Shield'||n==='Barbarian') hide=true; pp=pp.parent; }
-        if(hide) o.visible=false;
-      }
+      const p=o.geometry.attributes.position, step=Math.max(1,Math.floor(p.count/2000));
+      for(let i=0;i<p.count;i+=step){ o.getVertexPosition(i,v); o.localToWorld(v); box.expandByPoint(v); }
     }
   });
-  // материалы клонируем и вешаем шейдер сгорания
-  root.updateMatrixWorld(true);
-  const bboxAll = new THREE.Box3().setFromObject(root);
+  if(box.isEmpty()) box.setFromObject(root);
+  const sz=box.getSize(new THREE.Vector3());
+  const targetH = isHoly ? 2.05 : 2.15;
+  const s = targetH / (sz.y||1.8);
+  holder.scale.setScalar(s);
+
+  // 2) материалы и видимость
+  const burnMats=[], meshes=[];
   root.traverse(o=>{
-    if(o.isMesh && o.visible){
-      const mats=Array.isArray(o.material)?o.material:[o.material];
-      const cloned=mats.map(mat=>{
-        const cm=attachBurnShader(mat, isHoly);
-        if(!isHoly){
-          // демон: тёмная броня и кость
-          if(cm.color){cm.color.multiplyScalar(0.62);cm.color.b=Math.min(1,cm.color.b*1.25);}
-          if('emissive' in cm){cm.emissive=new THREE.Color(0x160203);}
-        }else{
-          if(cm.color) cm.color.multiplyScalar(1.06); if('emissive' in cm){cm.emissive=new THREE.Color(0x2a1d04); cm.emissiveIntensity=0.6;}
-        }
-        burnMats.push(cm); return cm;
-      });
-      o.material=Array.isArray(o.material)?cloned:cloned[0];
+    if(o.isMesh){
+      o.castShadow=true; o.receiveShadow=true; o.frustumCulled=false;
+      if(isHoly){
+        // ангел: только родной чистый материал GLB
+        if(o.material){ o.material.metalness=0.05; o.material.roughness=0.85; o.material.transparent=false; o.material.opacity=1; o.material.needsUpdate=true; }
+      }else{
+        // демон: тёмная броня + шейдер 3D-сгорания
+        const mats=Array.isArray(o.material)?o.material:[o.material];
+        const cm=mats.map(m=>{ const nm=attachBurnShader(m,false); nm.color.multiplyScalar(0.62); if('emissive' in nm) nm.emissive=new THREE.Color(0x160203); burnMats.push(nm); return nm; });
+        o.material=Array.isArray(o.material)?cm:cm[0];
+      }
       meshes.push(o);
     }
   });
-
-  // оружие демону — меч рыцаря с огненным свечением
-  if(kind==='demon' && gltfW){
+  // демонское оружие (меч скелета из прототипа)
+  if(!isHoly && gltfW){
     const slot=root.getObjectByName('handslotr')||root.getObjectByName('handslot.r');
     if(slot){
       const wroot=gltfW.scene.clone(true);
-      const swm=new THREE.MeshStandardMaterial({ color:0xff8a3d, map:null, metalness:0.45, roughness:0.3, emissive:0xff5a10, emissiveIntensity:1.9 });
-      // оставим текстурную фактуру через карту из оружия, но усилим огонь:
-      wroot.traverse(o=>{ if(o.isMesh){ if(o.material && o.material.map) swm.map=o.material.map; o.material=swm; o.castShadow=true; } });
-      // слот handslot.r локальные единицы: учтём компенсацию масштаба руки при наследовании root.scale
-      wroot.position.set(0,0,0); wroot.rotation.set(0,0,Math.PI/2); wroot.scale.setScalar(1.15);
+      const swm=new THREE.MeshStandardMaterial({ color:0x6a1a0c, metalness:0.2, roughness:0.4, emissive:0xff3806, emissiveIntensity:1.3 });
+      wroot.traverse(o=>{ if(o.isMesh){ o.material=swm; o.castShadow=true; } });
       slot.add(wroot);
-      ch_swordHolder = wroot;
-      // откорректируем масштаб так, чтобы меч был разумной длины (компенсация root scale не нужна — меч в единицах кости, как оригинал)
+      const bm=attachBurnShader(swm,false); burnMats.push(bm);
     }
   }
 
-  const head=root.getObjectByName('head')||root.getObjectByName('Head');
-  const spine=root.getObjectByName('spine')||root.getObjectByName('Spine')||root.getObjectByName('torso');
-  let wings=null;
+  // масштабируем через holder (родитель меша и костей) — исходный bindMatrix не трогаем!
+
+  const head=root.getObjectByName(isHoly?'mixamorigHead':'head');
+  const spine=root.getObjectByName(isHoly?'mixamorigSpine2':'spine')||root.getObjectByName('mixamorigSpine')||root.getObjectByName('spine');
+
   if(isHoly){
-    // световые крылья из перьев с аддитивным сиянием
+    // крылья — лёгкие светящиеся, добавлены в holder и прикреплены через spine.attach (но без наследования масштаба кости: добавим в scene и будем обновлять позу каждый кадр, чтобы не зависеть от костного масштаба!)
+  }
+  // точное крепление крыльев, меча и нимба через мировую матрицу (работает при любом масштабе костей)
+  holder.updateMatrixWorld(true);
+  const sceneWings=[];
+  let swordObj=null, halo=null;
+  const sc = holder.scale.x;
+  if(isHoly && spine){
     const ft=featherTexture();
-    const fm=new THREE.MeshBasicMaterial({ map:ft, color:0xffe6a8, transparent:true, opacity:0.85, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide });
-    wings=makeWings(fm);
-    holder.add(wings);
-    root.updateMatrixWorld(true); holder.updateMatrixWorld(true);
-    const spinePos=new THREE.Vector3(); spine.getWorldPosition(spinePos);
-    const backDir=new THREE.Vector3(0,0,-1).applyQuaternion(root.quaternion).normalize();
-    wings.position.copy(spinePos).add(backDir.multiplyScalar(0.2));
-    wings.position.y=spinePos.y+0.12;
-    wings.rotation.set(0.08, holder.rotation.y, 0);
-    if(spine) spine.attach(wings);
+    const fm=new THREE.MeshBasicMaterial({ map:ft, color:0xfff0c4, transparent:true, opacity:0.85, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide });
+    const wg=makeWingsClean(fm);
+    const spPos=new THREE.Vector3(); spine.getWorldPosition(spPos);
+    const qW = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), holder.rotation.y);
+    const backDir=new THREE.Vector3(0,0,-1).applyQuaternion(qW);
+    const wPos=spPos.clone().add(backDir.multiplyScalar(0.22)); wPos.y+=0.12;
+    attachExact(spine, wg, wPos, qW, 1.0); // размер геометрии крыльев ~1.1 м — мировой масштаб 1
+    sceneWings.push(wg);
   }
-
-  let halo=null;
-  if(isHoly && head){
-    halo=makeHalo(); scene.add(halo); // в мировых координатах — без двойного смещения holder
+  if(isHoly){
+    const rh=root.getObjectByName('mixamorigRightHand');
+    if(rh){
+      swordObj=makeGoldSword();
+      const hp=new THREE.Vector3(); rh.getWorldPosition(hp);
+      // направление клинка: вверх и чуть вперёд по взгляду holder
+      const fwdDir=new THREE.Vector3(0,0,1).applyQuaternion(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0), holder.rotation.y));
+      const dir=new THREE.Vector3(fwdDir.x*0.55, 1.0, fwdDir.z*0.55).normalize();
+      const sq=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), dir);
+      // рукоять внутри кулака (центр примерно на 0.05м вдоль клинка от точки руки)
+      const bladePos=hp.clone().add(dir.clone().multiplyScalar(-0.12));
+      attachExact(rh, swordObj, bladePos, sq, 1.05);
+    }
+    const headBone=root.getObjectByName('mixamorigHead');
+    if(headBone){
+      halo=makeHaloClean(); scene.add(halo);
+      halo.userData.followBone=headBone; halo.userData.holder=holder;
+    }
   }
-  if(!isHoly && head){
-    const horns=makeHorns();
-    // в мировой позе над черепом, затем attach к кости head
-    const hp=new THREE.Vector3(); head.getWorldPosition(hp);
-    const upv=new THREE.Vector3(0,1,0);
-    horns.position.set(hp.x, hp.y+0.1, hp.z);
-    horns.rotation.set(0, holder.rotation.y, 0);
-    head.parent.add(horns); // временно в ту же плоскость? лучше в holder (масштаб сцены)
-    holder.add(horns);
-    horns.position.set(hp.x, hp.y+0.12, hp.z);
-    head.attach(horns);
-    // светящиеся красные глаза
-    const eyeM=new THREE.MeshBasicMaterial({color:0xff3310});
-    for(const side of [-1,1]){ const e=new THREE.Mesh(new THREE.SphereGeometry(0.032,10,10), eyeM); e.position.set(side*0.07,0.08,0.19); head.add(e); }
-  }
-
   const mixer=new THREE.AnimationMixer(root);
   const actions={};
-  for(const c of clips) actions[c.name]=mixer.clipAction(c);
-
-  if(isHoly){
-    root.traverse(o=>{ if(o.isMesh){ let p=o, ok=false; while(p){ if(p.name==='1H_Sword') ok=true; p=p.parent; } if(ok){ o.material=new THREE.MeshStandardMaterial({color:0xf4f7ff, metalness:0.45, roughness:0.26, emissive:0x2a2410}); } } });
-  }
-  // все остальные материалы внутри holder (меч демона, крылья, рога — не нимб и не спрайты свечения), которые ещё не имеют шейдера сгорания
-  holder.traverse(o=>{ if(o.isMesh && o.material && !(o.material.isSpriteMaterial)){ (Array.isArray(o.material)?o.material:[o.material]).forEach(mat=>{
-      if(mat && !mat.userData.u){ const bm=attachBurnShader(mat, isHoly); burnMats.push(bm); } }); } });
-  // заменим материалы доп. мешей (у которых остались старые) на шейдерные из списка
-  const toSwap=[];
-  holder.traverse(o=>{ if(o.isMesh && o.material && !o.material.isSpriteMaterial){
-    (Array.isArray(o.material)?o.material:[o.material]).forEach(mat=>{ if(mat && !mat.userData.u) toSwap.push([o,mat]); }); } });
-  for(const [mesh,oldM] of toSwap){ const nm=attachBurnShader(oldM,isHoly); burnMats.push(nm); if(Array.isArray(mesh.material)) mesh.material=mesh.material.map(x=>x===oldM?nm:x); else mesh.material=nm; }
-  return {kind, root, holder, mixer, actions, clips, burnMats, halo, head, meshes, swordHolder:ch_swordHolder, curAction:null, curName:null, burnVal:0, scale:s};
+  for(const c of gltf.animations) actions[c.name]=mixer.clipAction(c);
+  return {kind, root, holder, mixer, actions, clips:gltf.animations, burnMats, halo, head, spine, sceneWings, swordObj, meshes, curAction:null, curName:null, burnVal:0};
 }
 
 function playAnim(ch, name, {fade=0.15, loop=false, timeScale=1, once=false}={}){
@@ -662,15 +693,10 @@ function updateFight(dt){
     if(!fightOver){ fightOver=true; }
   }
 
-  /* halo над головой ангела следует за костью головы */
-  if(angel.halo && angel.head){
-    const v=new THREE.Vector3(); angel.head.getWorldPosition(v);
-    const ws=new THREE.Vector3(); angel.head.getWorldScale(ws);
-    angel.halo.position.set(v.x, angel.holder.position.y + 2.28, v.z);
+  if(angel && angel.halo && angel.halo.userData.followBone){
+    const hb=angel.halo.userData.followBone, pos=new THREE.Vector3(); hb.getWorldPosition(pos);
+    angel.halo.position.set(pos.x, angel.holder.position.y + 2.18*angel.holder.scale.x, pos.z);
   }
-  // подрагивание крыльев мягко анимируем через дыхание (доп. слой поверх скелета)
-  const breath=1+Math.sin(t*2.4)*0.03;
-
   angel.mixer.update(dt*rate*globalTimeScaleForMixer(dt,t));
   demon.mixer.update(dt*rate*globalTimeScaleForMixer(dt,t));
 }
@@ -707,9 +733,9 @@ function updateCamera(dt){
   const autoA = (autoCam? Math.sin(clockT*0.25)*0.25 : 0.25) + manualOrbit;
   const ax = angel?angel.holder.position.x:-1.5, bx = demon?demon.holder.position.x:1.5;
   let midX = (ax+bx)*0.5, dist = 7.6, height = 2.5, lookY = 1.05;
-  if(t>1.0 && t<5.6){ dist = 6.3; height=2.05; lookY=1.2; midX=(ax+bx)*0.5; }
-  if(t>5.6 && t<8.4){ dist = 5.8; height=2.0; lookY=1.15; midX=(ax+bx)*0.5; }
-  if(t>=8.4){ dist = 5.2; height=2.35; lookY=0.55; midX=demon.holder.position.x; }
+  if(t>1.0 && t<5.6){ dist = 7.6; height=2.35; lookY=1.1; midX=(ax+bx)*0.5; }
+  if(t>5.6 && t<8.4){ dist = 7.8; height=2.4; lookY=1.1; midX=(ax+bx)*0.5; }
+  if(t>=8.4){ dist = 6.6; height=2.7; lookY=0.6; midX=demon.holder.position.x; }
   const angle = (autoCam? Math.sin(clockT*0.2)*0.22 : 0.2) + manualOrbit + (t>5.6&&t<8.4? -0.12 : 0);
   camShake*=0.88;
   const shx=(Math.random()-.5)*camShake, shy=(Math.random()-.5)*camShake;
