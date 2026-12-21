@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Шахматы на Чичерина: Сказка</title>
+<meta name="claude:search" content="Детская 3D-игра в настоящие шахматы против компьютера в стиле доброй сказки. Рыцари, маги и разбойники играют за Солнечных и Лунных, побеждённые фигуры исчезают в облачке. Три уровня сложности, можно вращать доску пальцем. Есть учёба: уроки по фигурам, задачи на мат в 1 и 2 хода и хитрые приёмы. Похожа на шахматы с мультяшными фигурами.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="turn"><i id="turnIcon">☀️</i><span id="turnTxt">Твой ход</span></div>
+  <div id="btns">
+    <button id="undo" title="Отменить ход">↩️</button>
+    <button id="snd" title="Звуки">🔊</button>
+    <button id="hint" title="Подсказки">💡</button>
+    <button id="rot" title="Повернуть доску">🔄</button>
+    <button id="menu" title="Меню">☰</button>
+  </div>
+</div>
+<div id="pname" class="hidden"></div>
+<div id="banner"></div>
+<div id="toast"></div>
+
+<div id="start" class="panel">
+  <div class="card">
+    <div class="sun">☀️ 🌙</div>
+    <h1>Шахматы на Чичерина</h1>
+    <h2>Сказочная партия</h2>
+    <p>Шахматы самые настоящие! Играешь против компьютера: <b>Солнечные</b> — жёлтые, <b>Лунные</b> — синие.</p>
+    <div id="loadwrap"><div id="loadbar"><i></i></div><span id="loadtxt">Собираем королевство…</span></div>
+    <div id="sides" class="hidden">
+      <div class="lab">За кого играешь?</div>
+      <div class="row">
+        <button class="side on" data-s="w"><b>☀️ Солнечные</b><span>ходят первыми</span></button>
+        <button class="side" data-s="b"><b>🌙 Лунные</b><span>ходят вторыми</span></button>
+      </div>
+      <div class="lab">Выбери сложность и начнём</div>
+    </div>
+    <div id="levels" class="hidden">
+      <button class="lvl" data-l="1"><b>Малыш</b><span>Лунные часто зевают</span></button>
+      <button class="lvl" data-l="2"><b>Умник</b><span>Думает на пару ходов вперёд</span></button>
+      <button class="lvl" data-l="3"><b>Мудрец</b><span>Играет всерьёз</span></button>
+    </div>
+    <button id="learnBtn" class="big alt hidden">🎓 Учёба: уроки и задачи</button>
+    <a id="toMain" class="big alt hidden" href="../">← К основной игре</a>
+    <small>Коснись фигуры, потом клетки. Доску можно крутить пальцем.</small>
+  </div>
+</div>
+
+<div id="learn" class="panel hidden">
+  <div class="card wide">
+    <div class="sun">🎓</div>
+    <h1>Учёба</h1>
+    <h2 id="learnTotal"></h2>
+    <div id="learnList"></div>
+    <button class="big alt" id="learnBack">Назад в меню</button>
+  </div>
+</div>
+
+<div id="task" class="hidden">
+  <div id="taskTitle"></div>
+  <div id="taskText"></div>
+  <div class="trow"><button id="taskHint">💡 Подсказка</button><button id="taskRestart">↺ Заново</button></div>
+</div>
+
+<div id="taskEnd" class="panel hidden">
+  <div class="card">
+    <div id="teStars" class="sun">⭐⭐⭐</div>
+    <h1 id="teTitle"></h1>
+    <p id="teText"></p>
+    <button class="big" id="teNext"></button>
+    <button class="big alt" id="teAgain">Ещё раз</button>
+    <button class="big alt" id="teList">К списку задач</button>
+  </div>
+</div>
+
+<div id="promo" class="panel hidden">
+  <div class="card">
+    <h1>Пешка дошла!</h1>
+    <p>Во кого она превратится?</p>
+    <div id="promoBtns" class="grid"></div>
+    <button class="big alt" id="promoCancel">Отмена</button>
+  </div>
+</div>
+
+<div id="end" class="panel hidden">
+  <div class="card">
+    <div id="endicon" class="sun">🎉</div>
+    <h1 id="endtitle"></h1>
+    <p id="endtext"></p>
+    <button class="big" id="again">Сыграть ещё</button>
+    <button class="big alt" id="tomenu">В меню</button>
+  </div>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
